@@ -1,4 +1,3 @@
-import { Flame, Leaf, Zap } from 'lucide-react';
 import type { IntensityLevel } from '../../types/workout';
 import styles from './RemixView.module.css';
 
@@ -11,52 +10,43 @@ interface IntensityOption {
   readonly id: IntensityLevel;
   readonly label: string;
   readonly rpe: string;
-  readonly summary: string;
-  readonly pacing: string;
+  readonly explanation: string;
 }
 
 const INTENSITY_OPTIONS: readonly IntensityOption[] = [
   {
     id: 'gentle',
     label: 'Gentle',
-    rpe: 'RPE 5 to 6',
-    summary: 'Slightly shorter work, extra recovery, zero impact.',
-    pacing: 'About 15% less work, 20% more rest. Caps Z4 to Z5 at Z3.',
+    rpe: 'RPE 5–6',
+    explanation:
+      'Shorter work, longer rest (~15% less work, 20% more rest). Caps Z4–Z5 at Z3 while staying 45:00.',
   },
   {
     id: 'standard',
     label: 'Standard',
-    rpe: 'RPE 7 to 8',
-    summary: 'Balanced studio pacing for steady progress.',
-    pacing: 'Baseline work and rest intervals across the target zones.',
+    rpe: 'RPE 7–8',
+    explanation:
+      'Balanced work and rest intervals across each block’s target heart-rate zones. Total 45:00.',
   },
   {
     id: 'spicy',
     label: 'Spicy',
-    rpe: 'RPE 8 to 9',
-    summary: 'Denser work intervals and sharper top-end peaks.',
-    pacing: 'Longer work, tighter rest. Still strictly 0% right-wrist load.',
+    rpe: 'RPE 8–9',
+    explanation:
+      'Denser work intervals and tighter rest for sharper peaks. Designed to keep the right wrist unloaded.',
   },
 ];
 
-function renderIcon(id: IntensityLevel) {
-  switch (id) {
-    case 'gentle':
-      return <Leaf size={17} strokeWidth={1.75} aria-hidden="true" />;
-    case 'standard':
-      return <Zap size={17} strokeWidth={1.75} aria-hidden="true" />;
-    case 'spicy':
-      return <Flame size={17} strokeWidth={1.75} aria-hidden="true" />;
-  }
-}
-
 export function IntensityPicker({ value, onChange }: IntensityPickerProps) {
+  const selected =
+    INTENSITY_OPTIONS.find((option) => option.id === value) ?? INTENSITY_OPTIONS[1];
+
   return (
     <div className={styles.intensityWrap}>
       <div
-        className={styles.intensityGrid}
+        className={styles.segmented}
         role="group"
-        aria-label="Workout intensity preset"
+        aria-label="Workout effort preset"
       >
         {INTENSITY_OPTIONS.map((option) => {
           const isSelected = value === option.id;
@@ -64,26 +54,20 @@ export function IntensityPicker({ value, onChange }: IntensityPickerProps) {
             <button
               key={option.id}
               type="button"
-              className={styles.intensityBtn}
+              className={styles.segmentBtn}
               data-intensity={option.id}
               aria-pressed={isSelected}
               onClick={() => onChange(option.id)}
             >
-              <span className={styles.intensityTop}>
-                <span className={styles.intensityTitleRow}>
-                  {renderIcon(option.id)}
-                  <span className={styles.intensityLabel}>{option.label}</span>
-                </span>
-                <span className={styles.intensityRpe}>{option.rpe}</span>
-              </span>
-              <span className={styles.intensitySummary}>{option.summary}</span>
-              <span className={styles.intensityPacing}>{option.pacing}</span>
+              {option.label}
             </button>
           );
         })}
       </div>
-      <p className={styles.intensityFootnote}>
-        Work plus rest stays constant per interval, so every preset remains locked at 45:00.
+
+      <p className={styles.controlNote}>
+        <span className={styles.controlNoteMono}>{selected.rpe}</span>
+        <span> · {selected.explanation}</span>
       </p>
     </div>
   );

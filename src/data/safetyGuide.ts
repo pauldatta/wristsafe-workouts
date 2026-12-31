@@ -275,7 +275,7 @@ export const SAFETY_GUIDE: SafetyGuideData = {
   crossEducation: {
     title: 'Why train your left arm alone?',
     summary:
-      'Training your uninjured left arm triggers a well-studied neural response called cross-education. It helps preserve strength and muscle activation in your resting, braced right arm through shared brain-to-muscle pathways.',
+      'Training your uninjured left arm triggers a well-studied neural response called cross-education. It may help maintain some strength and muscle activation in your resting, braced right arm through shared brain-to-muscle pathways.',
     keyPoints: [
       'Driven mainly by the nervous system, keeping neural drive active while the wrist rests.',
       'Works best on matching muscle groups, such as left pressing, pulling, and curls.',
@@ -283,7 +283,7 @@ export const SAFETY_GUIDE: SafetyGuideData = {
       'Has only a small effect on muscle size, and does not replace physiotherapy once the brace comes off.',
     ],
     mythBuster:
-      'Worried about getting lopsided? Over 4 weeks, no permanent imbalance happens. Research actually shows training the healthy arm leaves a smaller strength gap when the brace comes off than resting both arms completely.',
+      'Worried about uneven strength? Short-term single-side training may help maintain some strength on the resting side compared with resting both sides, though results vary and your physiotherapist guides recovery once the brace comes off.',
   },
 
   cuffExclusionNote:
@@ -295,14 +295,14 @@ export const SAFETY_GUIDE: SafetyGuideData = {
     'Follow your clinician and manufacturer instructions for cleaning and air-drying. Never sit in a damp brace for hours.',
     'Check your skin daily for redness, chafing, blisters, or rash.',
     'Do not cinch the straps tighter before cardio. Normal exercise blood flow causes slight hand swelling.',
-    'Never remove or loosen a prescribed brace against clinician advice. If it feels tight, stop and elevate.',
+    'Never remove or loosen a prescribed brace against clinician advice. If it feels tight, stop, elevate, and seek clinician advice if tightness continues.',
   ],
 
   swellingTips: [
     'Avoid letting your braced arm dangle straight down for 30 minutes of walking. Gravity pools fluid in the hand.',
     'Keep your right elbow softly bent near 80 to 90 degrees around rib height during walks.',
     'On a seated bike, rest your right forearm on a small folded towel across your lap or stomach with zero grip.',
-    'If throbbing starts, switch straight to a seated bike or dial intensity down to Gentle.',
+    'If throbbing or new swelling starts, stop the session, leave the brace as prescribed, elevate your wrist, and seek clinician advice if symptoms persist or worsen.',
     'After every session, elevate your braced wrist above heart height for 10 to 15 minutes while cooling down.',
   ],
 
@@ -329,15 +329,17 @@ export const SAFETY_GUIDE: SafetyGuideData = {
       label: 'Green: Feels comfortable',
       shortLabel: 'Comfy',
       description: 'Brace feels normal with no extra tightness, warmth, or throbbing.',
-      actionText: 'Run your planned Gentle, Standard, or Spicy session.',
+      actionText:
+        'Comfort check only, not medical clearance. Follow your planned Gentle, Standard, or Spicy option within clinician limits. Stop and seek clinician advice for any new or worsening wrist symptoms; leave the brace as prescribed.',
     },
     {
       tier: 'amber',
-      label: 'Amber: Mild tightness or warmth',
-      shortLabel: 'Mild tightness',
-      description: 'Slight puffiness, warmth, or tiredness without sharp pain or tingling.',
+      label: 'Amber: Tired, no wrist symptoms',
+      shortLabel: 'Tired',
+      description:
+        'Low energy or general fatigue without new wrist pain, swelling, tightening, warmth, throbbing, or tingling.',
       actionText:
-        'Higher-demand drills automatically swap to gentler alternatives, and timer targets cap at Zone 3. Stop early if symptoms rise.',
+        'Uses gentler swaps and caps timer targets at Zone 3 as a lighter option (not exercise clearance). Stop and seek clinician advice for any new or worsening wrist symptoms; leave the brace as prescribed.',
     },
     {
       tier: 'red',

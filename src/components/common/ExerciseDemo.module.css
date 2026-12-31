@@ -1,0 +1,334 @@
+/* ==========================================================================
+   ExerciseDemo (active single-drill form demo and text-only cue fallback)
+   Strict CSP safe: zero inline styles, zero external URLs.
+   ========================================================================== */
+
+.root {
+  margin: 0;
+  inline-size: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.variantCard {
+  border-radius: var(--r-md);
+}
+
+.variantTimer {
+  border-radius: var(--r-lg);
+}
+
+.stage {
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--subtle);
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.variantTimer .stage {
+  max-block-size: min(44dvh, 420px);
+}
+
+.stage:fullscreen {
+  max-block-size: none;
+  block-size: 100dvh;
+  inline-size: 100vw;
+  background: #13110f;
+}
+
+.stage:-webkit-full-screen {
+  max-block-size: none;
+  block-size: 100dvh;
+  inline-size: 100vw;
+  background: #13110f;
+}
+
+.media {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  object-position: 50% 50%;
+  filter: var(--media-filter);
+  display: block;
+}
+
+.labelRow {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.metaPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(20, 17, 15, 0.54);
+  color: #faf7f2;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--f-body);
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.controlsRow {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.controlBtn {
+  pointer-events: auto;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(20, 17, 15, 0.56);
+  color: #faf7f2;
+  backdrop-filter: blur(6px);
+  font-family: var(--f-body);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.controlBtn:hover {
+  background: rgba(20, 17, 15, 0.84);
+}
+
+.controlBtn:focus-visible {
+  outline: 2.5px solid #ff9573;
+  outline-offset: 2px;
+}
+
+.controlLabel {
+  display: inline;
+}
+
+.variantTimer .playBtn {
+  padding: 0;
+  inline-size: 44px;
+}
+
+.variantTimer .controlLabel {
+  display: none;
+}
+
+.fullscreenBtn {
+  padding: 0;
+  inline-size: 44px;
+}
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  background: var(--surface);
+  border-block-start: 1px solid var(--border);
+  text-align: start;
+}
+
+.captionStandalone {
+  background: var(--subtle);
+  border-block-start: 0;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.fallbackHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fallbackPlayBtn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-control);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.fallbackPlayBtn:hover {
+  background: var(--border);
+}
+
+.fallbackPlayBtn:focus-visible {
+  outline: 2.5px solid var(--action);
+  outline-offset: 2px;
+}
+
+.variantTimer .caption {
+  padding: 10px 14px;
+}
+
+.cueText {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink);
+  max-inline-size: none;
+}
+
+.guardRow {
+  margin: 0;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--fs-micro);
+  line-height: 1.4;
+  color: var(--safe-ink);
+  font-weight: 500;
+  max-inline-size: none;
+}
+
+.guardIcon {
+  flex: 0 0 auto;
+  margin-block-start: 2px;
+  color: var(--safe-bar);
+}
+
+/* Text-only fallback (machines, unknown, unapproved, or missing clips) */
+.textOnly {
+  padding: 12px 14px;
+  gap: 8px;
+  background: var(--subtle);
+}
+
+.textHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.textBadge {
+  font-family: var(--f-display);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cueList {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cueListItem {
+  font-size: var(--fs-small);
+  line-height: 1.42;
+  color: var(--ink);
+}
+
+.setupText {
+  margin: 0;
+  font-size: var(--fs-micro);
+  line-height: 1.42;
+  color: var(--muted);
+  max-inline-size: none;
+}
+
+@media (min-width: 900px) {
+  .variantCard {
+    max-inline-size: 680px;
+  }
+
+  .variantTimer .stage {
+    max-block-size: min(54dvh, 480px);
+  }
+}
+
+@media (max-width: 520px) {
+  .playBtn {
+    padding: 0;
+    inline-size: 44px;
+  }
+
+  .controlLabel {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .variantTimer .stage {
+    max-block-size: 30dvh;
+  }
+}
+
+@media (max-width: 350px) {
+  .variantTimer .stage {
+    max-block-size: 27dvh;
+  }
+
+  .variantTimer .caption {
+    padding: 6px 10px;
+    gap: 3px;
+  }
+
+  .variantTimer .cueText {
+    font-size: 0.78rem;
+    line-height: 1.3;
+  }
+
+  .variantTimer .guardRow {
+    font-size: 0.7rem;
+    line-height: 1.25;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .variantTimer .stage {
+    max-block-size: min(56dvh, 260px);
+  }
+}

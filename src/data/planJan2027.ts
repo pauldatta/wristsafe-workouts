@@ -83,7 +83,7 @@ export const WEEK_PHASES: readonly WeekPhase[] = [
     endDate: '2027-01-31',
     targetRpe: '6 to 6.5',
     progressionNote:
-      'About 18 to 20% lower working volume, staying below Zone 4. All days remain 0% right-wrist load.',
+      'About 18 to 20% lower working volume, staying below Zone 4. All days keep the right wrist guarded and unloaded.',
     volumeIndex: 76,
   },
 ];

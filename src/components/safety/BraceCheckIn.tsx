@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   Moon,
   ShieldAlert,
 } from 'lucide-react';
@@ -25,26 +26,29 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const FALLBACK_GUIDANCE: Readonly<Record<CheckInTier, CheckInGuidanceItem>> = {
   green: {
     tier: 'green',
-    label: 'Green: Feels great',
-    shortLabel: 'Green',
-    description: 'Comfortable in the brace with no unusual warmth, swelling, or tingling.',
-    actionText: 'Train as planned while keeping 0% right-wrist load.',
+    label: 'Green: Feels comfortable',
+    shortLabel: 'Comfy',
+    description: 'Brace feels normal with no extra tightness, warmth, or throbbing.',
+    actionText:
+      'Comfort check only, not medical clearance. Follow your planned Gentle, Standard, or Spicy option within clinician limits. Stop and seek clinician advice for any new or worsening wrist symptoms; leave the brace as prescribed.',
   },
   amber: {
     tier: 'amber',
-    label: 'Amber: Mild tightness or warmth',
-    shortLabel: 'Amber',
+    label: 'Amber: Tired, no wrist symptoms',
+    shortLabel: 'Tired',
     description:
-      'Mild stiffness or warmth calls for a calmer session. Higher-demand drills automatically swap to gentler alternatives.',
-    actionText: 'Switch to Gentle mode or skip floor transitions today.',
+      'Low energy or general fatigue without new wrist pain, swelling, tightening, warmth, throbbing, or tingling.',
+    actionText:
+      'Uses gentler swaps and caps timer targets at Zone 3 as a lighter option (not exercise clearance). Stop and seek clinician advice for any new or worsening wrist symptoms; leave the brace as prescribed.',
   },
   red: {
     tier: 'red',
-    label: 'Red: Pain, swelling, tingling, or numbness',
-    shortLabel: 'Red',
+    label: 'Red: Pain, swelling, or tingling',
+    shortLabel: 'Sore or swollen',
     description:
-      'Skip training today and rest your wrist. Check in with your doctor or physiotherapist if symptoms persist.',
-    actionText: 'Log a guilt-free rest day to protect your recovery.',
+      'Pain, visible swelling, numbness, tingling, or a recent bump.',
+    actionText:
+      'Pause training today, elevate your wrist, and check in with your doctor or physiotherapist. Log a guilt-free rest day below.',
   },
 };
 
@@ -75,11 +79,11 @@ function formatJanLabel(iso: string): string {
 function renderTierIcon(tier: CheckInTier) {
   switch (tier) {
     case 'green':
-      return <CheckCircle2 size={18} strokeWidth={1.9} aria-hidden="true" />;
+      return <CheckCircle2 size={17} strokeWidth={1.9} aria-hidden="true" />;
     case 'amber':
-      return <AlertTriangle size={18} strokeWidth={1.9} aria-hidden="true" />;
+      return <AlertTriangle size={17} strokeWidth={1.9} aria-hidden="true" />;
     case 'red':
-      return <ShieldAlert size={18} strokeWidth={1.9} aria-hidden="true" />;
+      return <ShieldAlert size={17} strokeWidth={1.9} aria-hidden="true" />;
   }
 }
 
@@ -92,6 +96,8 @@ export function BraceCheckIn({
 }: BraceCheckInProps) {
   const dateSelectId = useId();
   const noteInputId = useId();
+  const notePanelId = useId();
+  const historyPanelId = useId();
 
   const [selectedDate, setSelectedDate] = useState(activeDate);
   const existingEntry = store.state.checkIns[selectedDate];
@@ -99,6 +105,8 @@ export function BraceCheckIn({
   const [selectedTier, setSelectedTier] = useState<CheckInTier | null>(
     existingEntry?.tier ?? null,
   );
+  const [noteOpen, setNoteOpen] = useState<boolean>(Boolean(existingEntry?.note));
+  const [historyOpen, setHistoryOpen] = useState<boolean>(false);
   const lastActiveDateRef = useRef(activeDate);
 
   useEffect(() => {
@@ -108,6 +116,7 @@ export function BraceCheckIn({
       const next = store.state.checkIns[activeDate];
       setSelectedTier(next?.tier ?? null);
       setNoteDraft(next?.note ?? '');
+      setNoteOpen(Boolean(next?.note));
     }
   }, [activeDate, store.state.checkIns]);
 
@@ -142,6 +151,9 @@ export function BraceCheckIn({
     const next = store.state.checkIns[nextDate];
     setSelectedTier(next?.tier ?? null);
     setNoteDraft(next?.note ?? '');
+    if (next?.note) {
+      setNoteOpen(true);
+    }
   }
 
   function handlePickTier(tier: CheckInTier) {
@@ -150,7 +162,7 @@ export function BraceCheckIn({
     store.saveCheckIn(selectedDate, tier, cleaned.length > 0 ? cleaned : undefined);
     const label = guidanceMap[tier].shortLabel;
     onNotify(
-      `Saved ${label} brace check-in for ${formatJanLabel(selectedDate)}.`,
+      `Saved ${label} check-in for ${formatJanLabel(selectedDate)}.`,
       tier === 'red' ? 'warn' : 'safe',
     );
   }
@@ -187,13 +199,11 @@ export function BraceCheckIn({
   const noteChanged = (existingEntry?.note ?? '') !== noteDraft.trim();
 
   return (
-    <div className={`card ${styles.checkInCard}`}>
+    <div className={styles.checkInWrap}>
       <div className={styles.checkInTop}>
         <div>
-          <h3 className={styles.checkInTitle}>How does your right wrist feel?</h3>
-          <p className={styles.checkInSub}>
-            Log a quick check-in before training. Everything stays private on this device.
-          </p>
+          <h2 className={styles.checkInTitle}>How does your right wrist feel?</h2>
+          <p className={styles.checkInSub}>Saved privately on this device.</p>
         </div>
 
         <div className={styles.checkInDateWrap}>
@@ -218,7 +228,7 @@ export function BraceCheckIn({
         </div>
       </div>
 
-      <div className={styles.tierGrid} role="group" aria-label="Right wrist comfort tier">
+      <div className={styles.tierList} role="group" aria-label="Right wrist comfort tier">
         {TIER_ORDER.map((tier) => {
           const item = guidanceMap[tier];
           const isSelected = selectedTier === tier;
@@ -250,12 +260,6 @@ export function BraceCheckIn({
         >
           <p className={styles.tierGuidanceText}>
             <strong>{activeGuidance.shortLabel}:</strong> {activeGuidance.actionText}
-            {activeGuidance.tier === 'amber'
-              ? ' Today view automatically swaps higher-demand drills to gentler alternatives.'
-              : ''}
-            {activeGuidance.tier === 'red'
-              ? ' Skip training today and check with your clinician if symptoms persist.'
-              : ''}
           </p>
 
           <div className={styles.tierGuidanceActions}>
@@ -302,38 +306,8 @@ export function BraceCheckIn({
         </div>
       ) : null}
 
-      <div className={styles.noteField}>
-        <div className={styles.noteLabelRow}>
-          <label htmlFor={noteInputId} className={styles.noteLabel}>
-            Optional short note
-          </label>
-          <span className={styles.noteCounter}>
-            <span className="tabular">{noteDraft.length}</span> / {MAX_NOTE_LENGTH}
-          </span>
-        </div>
-        <div className={styles.noteInputRow}>
-          <input
-            id={noteInputId}
-            type="text"
-            className={styles.noteInput}
-            maxLength={MAX_NOTE_LENGTH}
-            value={noteDraft}
-            placeholder="Example: Slight stiffness after waking, loosened up after shower."
-            onChange={(event) => setNoteDraft(event.target.value.slice(0, MAX_NOTE_LENGTH))}
-          />
-          <button
-            type="button"
-            className={styles.saveNoteBtn}
-            disabled={!selectedTier || !noteChanged}
-            onClick={handleSaveNote}
-          >
-            Save note
-          </button>
-        </div>
-      </div>
-
       <div className={styles.stripBlock}>
-        <span className={styles.stripHeading}>7-day comfort snapshot</span>
+        <span className={styles.stripHeading}>7-day snapshot</span>
         <ul className={styles.sevenDayStrip} role="list">
           {sevenDayWindow.map((iso) => {
             const entry = store.state.checkIns[iso];
@@ -364,8 +338,76 @@ export function BraceCheckIn({
         </ul>
       </div>
 
-      {recentEntries.length > 0 ? (
-        <div className={styles.historyBlock}>
+      <div className={styles.onDemandRow}>
+        <button
+          type="button"
+          className={styles.onDemandToggle}
+          aria-expanded={noteOpen}
+          aria-controls={notePanelId}
+          onClick={() => setNoteOpen((prev) => !prev)}
+        >
+          <span>{existingEntry?.note ? 'Edit note' : 'Add a note'}</span>
+          <ChevronDown
+            className={noteOpen ? styles.chevronOpen : styles.chevronClosed}
+            size={15}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </button>
+
+        {recentEntries.length > 0 ? (
+          <button
+            type="button"
+            className={styles.onDemandToggle}
+            aria-expanded={historyOpen}
+            aria-controls={historyPanelId}
+            onClick={() => setHistoryOpen((prev) => !prev)}
+          >
+            <span>History ({recentEntries.length})</span>
+            <ChevronDown
+              className={historyOpen ? styles.chevronOpen : styles.chevronClosed}
+              size={15}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          </button>
+        ) : null}
+      </div>
+
+      {noteOpen ? (
+        <div id={notePanelId} className={styles.noteField}>
+          <div className={styles.noteLabelRow}>
+            <label htmlFor={noteInputId} className={styles.noteLabel}>
+              Optional short note
+            </label>
+            <span className={styles.noteCounter}>
+              <span className="tabular">{noteDraft.length}</span> / {MAX_NOTE_LENGTH}
+            </span>
+          </div>
+          <div className={styles.noteInputRow}>
+            <input
+              id={noteInputId}
+              type="text"
+              className={styles.noteInput}
+              maxLength={MAX_NOTE_LENGTH}
+              value={noteDraft}
+              placeholder="Example: Slight stiffness after waking."
+              onChange={(event) => setNoteDraft(event.target.value.slice(0, MAX_NOTE_LENGTH))}
+            />
+            <button
+              type="button"
+              className={styles.saveNoteBtn}
+              disabled={!selectedTier || !noteChanged}
+              onClick={handleSaveNote}
+            >
+              Save note
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {historyOpen && recentEntries.length > 0 ? (
+        <div id={historyPanelId} className={styles.historyBlock}>
           <span className={styles.stripHeading}>Recent check-ins</span>
           <ul className={styles.historyList} role="list">
             {recentEntries.map((entry) => (

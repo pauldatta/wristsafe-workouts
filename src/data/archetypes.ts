@@ -287,6 +287,6 @@ export const INTENSITY_PRESETS: Readonly<Record<IntensityLevel, IntensityPresetM
     id: 'spicy',
     label: 'Spicy',
     rpeHint: 'RPE 8 to 9',
-    summary: 'Slightly longer work, tighter rest, still 0% right-wrist load and 45:00 total.',
+    summary: 'Slightly longer work, tighter rest, still keeping your right wrist guarded and unloaded (45:00 total).',
   },
 };

@@ -68,7 +68,7 @@ export function PlanView({
       <header className={styles.hero}>
         <div className={styles.heroMeta}>
           <span className="eyebrow">January 2027 · 31 Days</span>
-          <WristSafeBadge label="0% Right Wrist Load All Month" />
+          <WristSafeBadge label="Guard on · Rest when you need to" />
         </div>
         <h1>Your January training plan</h1>
         <p className={styles.heroLead}>

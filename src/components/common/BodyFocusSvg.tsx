@@ -37,7 +37,7 @@ export function BodyFocusSvg({ regions, showLegend = true }: BodyFocusSvgProps) 
       ? `Target focus: ${readableList.join(', ')}`
       : 'Full body wrist-safe diagram';
   const descText =
-    'Front-facing athlete diagram. Viewer left shows the anatomical right wrist protected in a brace at zero percent load. Viewer right shows the active left arm.';
+    'Front-facing athlete diagram. Viewer left shows the anatomical right wrist protected in a brace and kept off support. Viewer right shows the active left arm.';
 
   const pelvisClass =
     hasQuads && hasHams
@@ -148,7 +148,7 @@ export function BodyFocusSvg({ regions, showLegend = true }: BodyFocusSvgProps) 
         <circle cx="42" cy="151" r="8.5" className={styles.bodyBraceBadge} />
         <path d="M38.5 151.2 40.9 153.6 45.6 148.8" className={styles.bodyBraceCheck} />
         <text x="16" y="182" className={styles.bodySideLabelSafe}>
-          0% load
+          Guard on
         </text>
 
         {/* Athlete's LEFT arm (viewer's RIGHT): active when left-upper is targeted */}
@@ -234,7 +234,7 @@ export function BodyFocusSvg({ regions, showLegend = true }: BodyFocusSvgProps) 
           ))}
           <li className={`${styles.bodyLegendItem} ${styles.bodyLegendSafe}`}>
             <span className={styles.bodyLegendSafeDot} aria-hidden="true" />
-            <span>Right wrist: 0% load</span>
+            <span>Right wrist: Guard on</span>
           </li>
         </ul>
       ) : null}

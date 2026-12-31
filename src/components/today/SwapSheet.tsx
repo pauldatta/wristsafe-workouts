@@ -177,7 +177,7 @@ export function SwapSheet({
             Swap exercise
           </h2>
           <p className={styles.sheetSub}>
-            Every option keeps your right wrist at 0% load.
+            Options are selected to keep your right wrist unloaded in guard.
           </p>
         </div>
         <button

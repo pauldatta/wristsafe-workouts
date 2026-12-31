@@ -79,7 +79,7 @@ export function ProgressStrip({
             <span className="tabular">{totalMinutes.toLocaleString('en-US')}</span>
             <span className={styles.statUnit}> min</span>
           </dd>
-          <dd className={styles.statSub}>0% right-wrist load</dd>
+          <dd className={styles.statSub}>Right wrist · Guard on</dd>
         </div>
 
         <div className={styles.statItem}>

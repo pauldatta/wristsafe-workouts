@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
-  Clock,
+  ChevronDown,
   Footprints,
   Play,
   RotateCcw,
   Save,
   Shuffle,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type {
   ArchetypeId,
@@ -22,12 +23,11 @@ import type {
   RemixViewProps,
   TimelineSegment,
 } from '../../types/store';
-import { ArchetypeBadge } from '../common/ArchetypeBadge';
+import { resolveSlotExercise } from '../../utils/timerTimeline';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { HrSparklineSvg } from '../common/HrSparklineSvg';
 import { HrZoneBadge } from '../common/HrZoneBadge';
 import { TimelineBarSvg } from '../common/TimelineBarSvg';
-import { WristSafeBadge } from '../common/WristSafeBadge';
 import { IntensityPicker } from './IntensityPicker';
 import { RemixExerciseRow } from './RemixExerciseRow';
 import styles from './RemixView.module.css';
@@ -109,12 +109,16 @@ export function RemixView({
   exercises,
   equipmentProfiles,
   store,
+  timerOpen = false,
   onBuildRemix,
   onNavigate,
   onStartTimer,
   onNotify,
 }: RemixViewProps) {
   const daySelectId = useId();
+  const controlsPanelId = useId();
+  const redNoticeId = useId();
+  const shufflePromptId = useId();
 
   const resolveDay = useCallback(
     (date: string) => plan.find((d) => d.date === date) ?? plan[0],
@@ -151,6 +155,9 @@ export function RemixView({
   const [pinnedSlotIds, setPinnedSlotIds] = useState<readonly string[]>([]);
   const [shuffleCount, setShuffleCount] = useState(0);
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [expandedSlotId, setExpandedSlotId] = useState<string | null>(null);
+  const [swappingSlotId, setSwappingSlotId] = useState<string | null>(null);
 
   const lastTargetDateRef = useRef(targetDate);
 
@@ -170,6 +177,8 @@ export function RemixView({
       setUsedRemixBlocks(Boolean(override?.remixedBlocks && override.remixedBlocks.length > 0));
       setSlotSwaps({ ...(override?.slotSwaps ?? {}) });
       setPinnedSlotIds([]);
+      setExpandedSlotId(null);
+      setSwappingSlotId(null);
     },
     [resolveDay, store.state.customOverrides, store.state.intensity],
   );
@@ -184,10 +193,32 @@ export function RemixView({
   const baseDay = resolveDay(selectedDate);
   const existingOverride = store.state.customOverrides[selectedDate];
   const isCustomized = hasOverrideData(existingOverride);
-  const checkIn = store.state.checkIns[selectedDate];
-  const isAmberDay = checkIn?.tier === 'amber';
-  const isRedDay = checkIn?.tier === 'red';
+  const checkInTier = store.state.checkIns[selectedDate]?.tier ?? 'green';
+  const isAmberDay = checkInTier === 'amber';
+  const isRedDay = checkInTier === 'red';
   const archetypeChangedPendingShuffle = archetypeId !== previewArchetypeId;
+
+  const floorSlotsInPreview = useMemo(() => {
+    const hits: string[] = [];
+    for (const block of blocks) {
+      for (const slot of block.exercises) {
+        const resolved = resolveSlotExercise(
+          slot,
+          equipmentProfile,
+          slotSwaps,
+          checkInTier,
+          exercises,
+        );
+        if (resolved.exercise?.floorTransition) {
+          hits.push(slot.slotId);
+        }
+      }
+    }
+    return hits;
+  }, [blocks, checkInTier, equipmentProfile, exercises, slotSwaps]);
+
+  const floorViolation = noFloorTransitions && floorSlotsInPreview.length > 0;
+  const needsReshuffle = archetypeChangedPendingShuffle || floorViolation;
 
   const totalSeconds = useMemo(
     () => blocks.reduce((sum, block) => sum + block.durationSec, 0),
@@ -225,17 +256,39 @@ export function RemixView({
   if (!baseDay) {
     return (
       <div className={styles.page}>
-        <h1>Workout remix builder</h1>
-        <p className={styles.heroLead}>No January 2027 sessions are loaded yet.</p>
+        <h1>Remix a session</h1>
+        <p className={styles.emptyState}>No January 2027 sessions are loaded yet.</p>
       </div>
     );
+  }
+
+  function handleToggleNoFloor() {
+    const next = !noFloorTransitions;
+    setNoFloorTransitions(next);
+    if (next && floorSlotsInPreview.length > 0) {
+      const floorSet = new Set(floorSlotsInPreview);
+      const removedPins = pinnedSlotIds.filter((id) => floorSet.has(id));
+      if (removedPins.length > 0) {
+        setPinnedSlotIds((prev) => prev.filter((id) => !floorSet.has(id)));
+        onNotify(
+          `Unpinned ${removedPins.length} floor drill${removedPins.length === 1 ? '' : 's'} to match Skip floor transitions. Shuffle to replace.`,
+          'info',
+        );
+      }
+    }
   }
 
   function handleShuffle() {
     if (!baseDay) {
       return;
     }
-    const pinnedForRun = archetypeChangedPendingShuffle ? [] : pinnedSlotIds;
+    const floorSet = new Set(floorSlotsInPreview);
+    const pinnedForRun = archetypeChangedPendingShuffle
+      ? []
+      : noFloorTransitions
+        ? pinnedSlotIds.filter((id) => !floorSet.has(id))
+        : pinnedSlotIds;
+
     const config: RemixConfig = {
       targetDate: selectedDate,
       equipmentProfile,
@@ -246,16 +299,33 @@ export function RemixView({
     };
     const nextBlocks = onBuildRemix(config, baseDay, blocks);
     const validSlotIds = new Set<string>();
+    const retainedPins: string[] = [];
+    const retainedSwaps: Record<string, ExerciseId> = {};
+    const pinnedSet = new Set(pinnedForRun);
+    let remainingFloor = 0;
+
     for (const block of nextBlocks) {
       for (const slot of block.exercises) {
         validSlotIds.add(slot.slotId);
-      }
-    }
-    const retainedPins = pinnedForRun.filter((id) => validSlotIds.has(id));
-    const retainedSwaps: Record<string, ExerciseId> = {};
-    for (const pinId of retainedPins) {
-      if (slotSwaps[pinId]) {
-        retainedSwaps[pinId] = slotSwaps[pinId];
+        const candidateSwap = pinnedSet.has(slot.slotId) ? slotSwaps[slot.slotId] : undefined;
+        const resolved = resolveSlotExercise(
+          slot,
+          equipmentProfile,
+          candidateSwap ? { [slot.slotId]: candidateSwap } : undefined,
+          checkInTier,
+          exercises,
+        );
+        const isFloor = Boolean(resolved.exercise?.floorTransition);
+        if (noFloorTransitions && isFloor) {
+          remainingFloor += 1;
+          continue;
+        }
+        if (pinnedSet.has(slot.slotId)) {
+          retainedPins.push(slot.slotId);
+          if (candidateSwap) {
+            retainedSwaps[slot.slotId] = candidateSwap;
+          }
+        }
       }
     }
 
@@ -264,16 +334,38 @@ export function RemixView({
     setUsedRemixBlocks(true);
     setPinnedSlotIds(retainedPins);
     setSlotSwaps(retainedSwaps);
+    setExpandedSlotId((prev) => (prev && validSlotIds.has(prev) ? prev : null));
+    setSwappingSlotId(null);
     setShuffleCount((c) => c + 1);
 
     const archName = archetypes[archetypeId]?.name ?? archetypeId;
-    onNotify(`Built a fresh 45-minute ${archName} session.`, 'safe');
+    if (noFloorTransitions && remainingFloor > 0) {
+      onNotify(
+        `Shuffled ${archName}, but ${remainingFloor} floor drill${remainingFloor === 1 ? '' : 's'} remain. Swap them out or turn off Skip floor transitions.`,
+        'warn',
+      );
+      return;
+    }
+    onNotify(`Shuffled ${archName} for ${formatDayShort(selectedDate)}.`, 'safe');
   }
 
   function handleTogglePin(slotId: string) {
+    const isCurrentlyPinned = pinnedSlotIds.includes(slotId);
+    if (!isCurrentlyPinned && noFloorTransitions && floorSlotsInPreview.includes(slotId)) {
+      onNotify('Turn off Skip floor transitions before pinning a floor drill.', 'info');
+      return;
+    }
     setPinnedSlotIds((prev) =>
       prev.includes(slotId) ? prev.filter((id) => id !== slotId) : [...prev, slotId],
     );
+  }
+
+  function handleToggleExpand(slotId: string) {
+    setExpandedSlotId((prev) => (prev === slotId ? null : slotId));
+  }
+
+  function handleToggleSwap(slotId: string) {
+    setSwappingSlotId((prev) => (prev === slotId ? null : slotId));
   }
 
   function handleSwapSlot(slotId: string, exerciseId: ExerciseId | null) {
@@ -286,48 +378,27 @@ export function RemixView({
       }
       return next;
     });
+    setSwappingSlotId(null);
   }
 
-  function persistCurrentWorkout(): string {
-    if (!baseDay) {
-      return selectedDate;
-    }
-    let finalBlocks = blocks;
-    let finalSwaps = slotSwaps;
-    let includeBlocks = usedRemixBlocks;
-
-    if (archetypeChangedPendingShuffle) {
-      const config: RemixConfig = {
-        targetDate: selectedDate,
-        equipmentProfile,
-        archetypeId,
-        intensity,
-        noFloorTransitions,
-        pinnedSlotIds: [],
-      };
-      finalBlocks = onBuildRemix(config, baseDay, blocks);
-      finalSwaps = {};
-      includeBlocks = true;
-      setBlocks(finalBlocks);
-      setPreviewArchetypeId(archetypeId);
-      setUsedRemixBlocks(true);
-      setSlotSwaps({});
-      setPinnedSlotIds([]);
+  function persistCurrentWorkout(): string | null {
+    if (!baseDay || needsReshuffle) {
+      return null;
     }
 
-    const archMeta = archetypes[archetypeId];
-    const override: CustomDayOverride = includeBlocks
+    const archMeta = archetypes[previewArchetypeId];
+    const override: CustomDayOverride = usedRemixBlocks
       ? {
           date: selectedDate,
-          slotSwaps: { ...finalSwaps },
-          remixedArchetypeId: archetypeId,
-          remixedTitle: `${archMeta?.name ?? archetypeId}: Custom ${INTENSITY_LABELS[intensity]}`,
-          remixedBlocks: finalBlocks,
+          slotSwaps: { ...slotSwaps },
+          remixedArchetypeId: previewArchetypeId,
+          remixedTitle: `${archMeta?.name ?? previewArchetypeId}: Custom ${INTENSITY_LABELS[intensity]}`,
+          remixedBlocks: blocks,
           intensity,
         }
       : {
           date: selectedDate,
-          slotSwaps: { ...finalSwaps },
+          slotSwaps: { ...slotSwaps },
           intensity,
         };
 
@@ -343,12 +414,43 @@ export function RemixView({
 
   function handleSave() {
     const savedDate = persistCurrentWorkout();
-    const archName = archetypes[archetypeId]?.name ?? archetypeId;
+    if (!savedDate) {
+      onNotify(
+        archetypeChangedPendingShuffle
+          ? 'Shuffle to preview your new focus before saving.'
+          : 'Shuffle or swap out floor drills before saving.',
+        'warn',
+      );
+      return;
+    }
+    const archName = archetypes[previewArchetypeId]?.name ?? previewArchetypeId;
     onNotify(`Saved ${archName} remix to ${formatDayShort(savedDate)}.`, 'safe');
   }
 
   function handleSaveAndStart() {
+    if (needsReshuffle) {
+      onNotify(
+        archetypeChangedPendingShuffle
+          ? 'Shuffle to preview your new focus before starting.'
+          : 'Shuffle or swap out floor drills before starting.',
+        'warn',
+      );
+      return;
+    }
+    if (isRedDay) {
+      const savedDate = persistCurrentWorkout();
+      if (savedDate) {
+        onNotify(
+          `Saved remix to ${formatDayShort(savedDate)}. Timer paused because a Red check-in is logged.`,
+          'warn',
+        );
+      }
+      return;
+    }
     const savedDate = persistCurrentWorkout();
+    if (!savedDate) {
+      return;
+    }
     onNotify(`Saved remix to ${formatDayShort(savedDate)}. Starting timer.`, 'safe');
     onStartTimer(savedDate);
   }
@@ -365,6 +467,8 @@ export function RemixView({
     setUsedRemixBlocks(false);
     setSlotSwaps({});
     setPinnedSlotIds([]);
+    setExpandedSlotId(null);
+    setSwappingSlotId(null);
     onNotify(`Restored original workout for ${formatDayShort(selectedDate)}.`, 'info');
   }
 
@@ -372,333 +476,342 @@ export function RemixView({
   const selectedArch = archetypes[archetypeId];
   const orderedArchetypes = ARCHETYPE_ORDER.map((id) => archetypes[id]).filter(Boolean);
   const swapCount = Object.keys(slotSwaps).length;
+  const activeKitMeta = equipmentProfiles.find((p) => p.id === equipmentProfile);
+
+  const previewStatusParts = [
+    formatDayShort(selectedDate),
+    INTENSITY_LABELS[intensity],
+    shuffleCount > 0 ? `Fresh mix #${shuffleCount}` : null,
+    pinnedSlotIds.length > 0 ? `${pinnedSlotIds.length} pinned` : null,
+    swapCount > 0 ? `${swapCount} swapped` : null,
+  ].filter(Boolean);
 
   return (
     <div className={styles.page}>
-      <header className={styles.hero}>
-        <div className={styles.heroMeta}>
-          <span className="eyebrow">Custom Workout Builder</span>
-          <WristSafeBadge label="0% Right Wrist Load · Locked 45:00" />
-        </div>
-        <h1>Remix a 45-minute session</h1>
-        <p className={styles.heroLead}>
-          Pick any January day, choose your focus, kit, and intensity, then shuffle or swap single
-          drills. Every option in this builder guarantees zero right-wrist load.
-        </p>
+      <header className={styles.pageHeader}>
+        <h1>Remix a session</h1>
       </header>
 
       {isRedDay ? (
-        <div className="note note-danger" role="status">
-          <strong>Red brace check-in logged for {formatDayShort(selectedDate)}.</strong> Consider
-          skipping today and logging a guilt-free rest day in the Safety playbook.
+        <div id={redNoticeId} className="note note-danger" role="status">
+          <strong>Red check-in logged for {formatDayShort(selectedDate)}.</strong> Pause
+          training today and follow your clinician&apos;s guidance. You can still save edits
+          for later, or update your check-in in Safety.
         </div>
       ) : isAmberDay ? (
         <div className="note note-warn" role="status">
-          <strong>Amber brace check-in logged for {formatDayShort(selectedDate)}.</strong> Gentle
-          mode is recommended today, and higher-demand drills are flagged below for easy swapping.
+          <strong>Amber check-in logged for {formatDayShort(selectedDate)}.</strong> Gentler
+          swaps are applied automatically where available, and Gentle effort is recommended.
         </div>
       ) : null}
 
-      <section className={styles.labFrame} aria-labelledby="remix-controls-heading">
-        <span className={styles.labPill} aria-hidden="true">
-          Interactive
-        </span>
-
-        <div className="section-head">
-          <span className="sec-num">01</span>
-          <h2 id="remix-controls-heading">Tune your session</h2>
-        </div>
-
-        <div className={styles.controlGrid}>
-          <div className={styles.fieldGroup}>
-            <label htmlFor={daySelectId} className={styles.fieldLabel}>
-              Target January 2027 day
-            </label>
-            <select
-              id={daySelectId}
-              className={styles.daySelect}
-              value={selectedDate}
-              onChange={(event) => loadDateState(event.target.value)}
+      <div className={styles.splitLayout}>
+        <aside className={styles.controlsRail} aria-label="Session preferences">
+          <div className={styles.mobileSummaryBar}>
+            <div className={styles.mobileSummaryCopy}>
+              <span className={styles.mobileSummaryMain}>
+                {formatDayShort(selectedDate)} · {selectedArch?.name ?? archetypeId}
+              </span>
+              <span className={styles.mobileSummarySub}>
+                {activeKitMeta?.shortLabel ?? equipmentProfile} · {INTENSITY_LABELS[intensity]}
+                {noFloorTransitions ? ' · No floor' : ''}
+              </span>
+            </div>
+            <button
+              type="button"
+              className={styles.mobileEditBtn}
+              aria-expanded={controlsOpen}
+              aria-controls={controlsPanelId}
+              onClick={() => setControlsOpen((prev) => !prev)}
             >
-              {plan.map((day) => {
-                const overridden = hasOverrideData(store.state.customOverrides[day.date]);
-                const archName = archetypes[day.archetypeId]?.name ?? day.archetypeId;
-                return (
-                  <option key={day.date} value={day.date}>
-                    {formatDayFull(day.date)} · Day {day.dayNumber} · {archName}
-                    {overridden ? ' (Custom)' : ''}
-                  </option>
-                );
-              })}
-            </select>
+              <SlidersHorizontal size={15} strokeWidth={2} aria-hidden="true" />
+              <span>{controlsOpen ? 'Done' : 'Edit'}</span>
+            </button>
           </div>
 
-          <div className={styles.fieldGroup}>
-            <span className={styles.fieldLabel} id="remix-kit-label">
-              Equipment profile
-            </span>
-            <div className={styles.kitRow} role="group" aria-labelledby="remix-kit-label">
-              {equipmentProfiles.map((profile) => {
-                const showSubtitle =
-                  profile.label.trim().toLowerCase() !== profile.shortLabel.trim().toLowerCase();
-                return (
+          <div
+            id={controlsPanelId}
+            className={styles.controlsFields}
+            data-open={controlsOpen ? 'true' : 'false'}
+          >
+            <div className={styles.fieldGroup}>
+              <label htmlFor={daySelectId} className={styles.fieldLabel}>
+                Day
+              </label>
+              <select
+                id={daySelectId}
+                className={styles.daySelect}
+                value={selectedDate}
+                onChange={(event) => loadDateState(event.target.value)}
+              >
+                {plan.map((day) => {
+                  const overridden = hasOverrideData(store.state.customOverrides[day.date]);
+                  const archName = archetypes[day.archetypeId]?.name ?? day.archetypeId;
+                  return (
+                    <option key={day.date} value={day.date}>
+                      {formatDayFull(day.date)} · Day {day.dayNumber} · {archName}
+                      {overridden ? ' (Custom)' : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel} id="remix-arch-label">
+                Focus
+              </span>
+              <div className={styles.focusGrid} role="group" aria-labelledby="remix-arch-label">
+                {orderedArchetypes.map((arch) => (
+                  <button
+                    key={arch.id}
+                    type="button"
+                    className={styles.focusBtn}
+                    aria-pressed={archetypeId === arch.id}
+                    onClick={() => setArchetypeId(arch.id)}
+                  >
+                    {arch.name}
+                  </button>
+                ))}
+              </div>
+              {selectedArch ? (
+                <p className={styles.controlNote}>{selectedArch.subtitle}</p>
+              ) : null}
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel} id="remix-kit-label">
+                Equipment
+              </span>
+              <div className={styles.segmented} role="group" aria-labelledby="remix-kit-label">
+                {equipmentProfiles.map((profile) => (
                   <button
                     key={profile.id}
                     type="button"
-                    className={styles.kitBtn}
+                    className={styles.segmentBtn}
                     aria-pressed={equipmentProfile === profile.id}
                     onClick={() => setEquipmentProfile(profile.id)}
                   >
-                    <span className={styles.kitBtnTitle}>{profile.shortLabel}</span>
-                    {showSubtitle ? (
-                      <span className={styles.kitBtnDesc}>{profile.label}</span>
-                    ) : null}
+                    {profile.shortLabel}
                   </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <div className={styles.fieldGroup}>
-          <span className={styles.fieldLabel} id="remix-arch-label">
-            Focus archetype
-          </span>
-          <div className={styles.archGrid} role="group" aria-labelledby="remix-arch-label">
-            {orderedArchetypes.map((arch) => (
-              <button
-                key={arch.id}
-                type="button"
-                className={styles.archBtn}
-                data-category={arch.category}
-                aria-pressed={archetypeId === arch.id}
-                onClick={() => setArchetypeId(arch.id)}
-              >
-                <span className={styles.archBtnTop}>
-                  <span className={styles.archBtnName}>{arch.name}</span>
-                  <HrZoneBadge zone={arch.primaryHrZone} compact />
-                </span>
-                <span className={styles.archBtnSub}>{arch.subtitle}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className={styles.fieldGroup}>
-          <span className={styles.fieldLabel}>Intensity dial</span>
-          <IntensityPicker value={intensity} onChange={setIntensity} />
-        </div>
-
-        <div className={styles.shuffleRow}>
-          <button
-            type="button"
-            className={styles.shuffleBtn}
-            onClick={handleShuffle}
-          >
-            <Shuffle size={19} strokeWidth={2} aria-hidden="true" />
-            <span>Shuffle Fresh 45-Min Workout</span>
-          </button>
-
-          <button
-            type="button"
-            className={styles.floorToggleBtn}
-            aria-pressed={noFloorTransitions}
-            onClick={() => setNoFloorTransitions((prev) => !prev)}
-          >
-            <Footprints size={17} strokeWidth={1.75} aria-hidden="true" />
-            <span>Skip floor transitions</span>
-          </button>
-        </div>
-
-        {archetypeChangedPendingShuffle ? (
-          <p className={styles.pendingNote} role="status">
-            Selected <strong>{selectedArch?.name}</strong>. Tap{' '}
-            <strong>Shuffle Fresh 45-Min Workout</strong> to preview its drills now, or Save to
-            generate and apply it directly.
-          </p>
-        ) : null}
-      </section>
-
-      <section className={styles.section} aria-labelledby="remix-preview-heading">
-        <div className="section-head">
-          <span className="sec-num">02</span>
-          <h2 id="remix-preview-heading">Live 45-minute preview</h2>
-        </div>
-
-        <div className={`card ${styles.previewCard}`}>
-          <div className={styles.previewTop}>
-            <div className={styles.previewBadges}>
-              {previewArch ? (
-                <ArchetypeBadge name={previewArch.name} category={previewArch.category} />
-              ) : null}
-              <span className={styles.previewPill}>{INTENSITY_LABELS[intensity]}</span>
-              <WristSafeBadge compact />
-              {pinnedSlotIds.length > 0 ? (
-                <span className={styles.previewPillMuted}>
-                  {pinnedSlotIds.length} pinned
-                </span>
-              ) : null}
-              {swapCount > 0 ? (
-                <span className={styles.previewPillMuted}>{swapCount} swapped</span>
-              ) : null}
-              {shuffleCount > 0 ? (
-                <span className={styles.previewPillMuted}>Fresh mix #{shuffleCount}</span>
-              ) : null}
-            </div>
-
-            <div className={styles.durationLock}>
-              <Clock size={16} strokeWidth={2} aria-hidden="true" />
-              <span className="tabular">{formatMinutesSeconds(totalSeconds)}</span>
-            </div>
-          </div>
-
-          <div className={styles.previewBody}>
-            <div className={styles.previewTimelineCol}>
-              <div className={styles.timelineBox}>
-                <TimelineBarSvg
-                  segments={timelineSegments}
-                  totalSeconds={totalSeconds > 0 ? totalSeconds : 2700}
-                  ariaLabel={`Remixed workout timeline totaling ${formatMinutesSeconds(totalSeconds)}`}
-                />
-              </div>
-
-              <ul className={styles.zonePillList} role="list" aria-label="Time by heart rate zone">
-                {zoneSummary.entries.map((entry) => (
-                  <li key={entry.zone} className={styles.zonePillItem}>
-                    <HrZoneBadge zone={entry.zone} compact />
-                    <span className={styles.zoneMin}>{entry.minutes}m</span>
-                  </li>
                 ))}
-              </ul>
+              </div>
             </div>
 
-            {zoneSummary.profile.length > 0 ? (
-              <div className={styles.sparkWrap}>
-                <HrSparklineSvg
-                  profile={zoneSummary.profile}
-                  zoneMinutes={zoneSummary.minutesByZone}
-                  ariaLabel="Heart rate zone profile across blocks"
-                />
-              </div>
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel}>Effort</span>
+              <IntensityPicker value={intensity} onChange={setIntensity} />
+            </div>
+
+            <button
+              type="button"
+              className={styles.floorToggleBtn}
+              aria-pressed={noFloorTransitions}
+              onClick={handleToggleNoFloor}
+            >
+              <Footprints size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>Skip floor transitions</span>
+            </button>
+          </div>
+
+          <div className={styles.shuffleWrap}>
+            <button
+              type="button"
+              className={styles.shuffleBtn}
+              aria-label="Shuffle session"
+              onClick={handleShuffle}
+            >
+              <Shuffle size={18} strokeWidth={2} aria-hidden="true" />
+              <span>Shuffle</span>
+            </button>
+
+            {needsReshuffle ? (
+              <p id={shufflePromptId} className={styles.pendingNote} role="status">
+                {archetypeChangedPendingShuffle && floorViolation ? (
+                  <>
+                    <strong>{selectedArch?.name}</strong> selected and{' '}
+                    <strong>{floorSlotsInPreview.length}</strong> floor{' '}
+                    {floorSlotsInPreview.length === 1 ? 'drill remains' : 'drills remain'}.
+                    Shuffle to preview before saving or starting.
+                  </>
+                ) : archetypeChangedPendingShuffle ? (
+                  <>
+                    <strong>{selectedArch?.name}</strong> selected. Shuffle to preview before
+                    saving or starting.
+                  </>
+                ) : (
+                  <>
+                    <strong>{floorSlotsInPreview.length}</strong> floor{' '}
+                    {floorSlotsInPreview.length === 1 ? 'drill is' : 'drills are'} still in
+                    this preview. Shuffle or swap them out before saving or starting.
+                  </>
+                )}
+              </p>
             ) : null}
           </div>
-        </div>
-      </section>
+        </aside>
 
-      <section className={styles.section} aria-labelledby="remix-blocks-heading">
-        <div className="section-head">
-          <span className="sec-num">03</span>
-          <h2 id="remix-blocks-heading">Inspect, pin, or swap drills</h2>
-        </div>
+        <section className={styles.previewCol} aria-labelledby="remix-preview-title">
+          <div className={styles.previewHeader}>
+            <div className={styles.previewTitleGroup}>
+              <h2 id="remix-preview-title" className={styles.previewTitle}>
+                {previewArch?.name ?? previewArchetypeId}
+              </h2>
+              <p className={styles.previewMeta}>{previewStatusParts.join(' · ')}</p>
+            </div>
+            <span className={styles.durationReadout}>
+              {formatMinutesSeconds(totalSeconds)}
+            </span>
+          </div>
 
-        <p className={styles.blocksHint}>
-          Pin favorites before shuffling to keep them locked in. Swap any single drill for a
-          verified wrist-safe option matching your selected kit.
-        </p>
+          <div className={styles.timelineSection}>
+            <TimelineBarSvg
+              segments={timelineSegments}
+              totalSeconds={totalSeconds > 0 ? totalSeconds : 2700}
+              compact
+              ariaLabel={`Remixed workout timeline totaling ${formatMinutesSeconds(totalSeconds)}`}
+            />
 
-        <div className={styles.blockList}>
-          {blocks.map((block, index) => {
-            const profileNote = block.notesByProfile?.[equipmentProfile];
-            const displayZone: HeartRateZone =
-              intensity === 'gentle' && block.hrZone >= 4 ? 3 : block.hrZone;
-
-            return (
-              <article key={block.id} className={`card ${styles.blockCard}`}>
-                <div className={styles.blockHeader}>
-                  <div className={styles.blockTitleGroup}>
-                    <span className={styles.blockNum}>
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <div>
-                      <h3 className={styles.blockTitle}>{block.label}</h3>
-                      <p className={styles.blockSummary}>{block.summary}</p>
-                    </div>
-                  </div>
-                  <div className={styles.blockBadges}>
-                    <span className={styles.blockDur}>
-                      {formatBlockMinutes(block.durationSec)}
-                    </span>
-                    <HrZoneBadge zone={displayZone} maxZone={block.hrZoneMax} compact />
-                    {block.rounds && block.rounds > 1 ? (
-                      <span className={styles.blockRounds}>{`${block.rounds} rounds`}</span>
-                    ) : null}
-                  </div>
-                </div>
-
-                {profileNote ? <p className={styles.profileNote}>{profileNote}</p> : null}
-
-                <ul className={styles.exerciseList} role="list">
-                  {block.exercises.map((slot) => (
-                    <li key={slot.slotId}>
-                      <RemixExerciseRow
-                        slot={slot}
-                        equipmentProfile={equipmentProfile}
-                        intensity={intensity}
-                        noFloorTransitions={noFloorTransitions}
-                        exercises={exercises}
-                        swappedExerciseId={slotSwaps[slot.slotId]}
-                        isPinned={pinnedSlotIds.includes(slot.slotId)}
-                        isAmberDay={isAmberDay}
-                        onTogglePin={handleTogglePin}
-                        onSwap={handleSwapSlot}
-                      />
+            <details className={styles.zoneDisclosure}>
+              <summary className={styles.zoneSummary}>
+                <span>Zone details</span>
+                <ChevronDown className={styles.zoneChevron} size={15} strokeWidth={2} aria-hidden="true" />
+              </summary>
+              <div className={styles.zoneDetailsBody}>
+                <ul className={styles.zoneList} role="list" aria-label="Time by heart rate zone">
+                  {zoneSummary.entries.map((entry) => (
+                    <li key={entry.zone} className={styles.zoneItem}>
+                      <HrZoneBadge zone={entry.zone} compact />
+                      <span className={styles.zoneMin}>{entry.minutes}m</span>
                     </li>
                   ))}
                 </ul>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+                {zoneSummary.profile.length > 0 ? (
+                  <div className={styles.sparkWrap}>
+                    <HrSparklineSvg
+                      profile={zoneSummary.profile}
+                      zoneMinutes={zoneSummary.minutesByZone}
+                      ariaLabel="Heart rate zone profile across blocks"
+                    />
+                  </div>
+                ) : null}
+              </div>
+            </details>
+          </div>
 
-      <div className={styles.saveBar} role="region" aria-label="Save or restore remix">
-        <div className={styles.savePrimaryGroup}>
-          <button
-            type="button"
-            className={styles.saveBtn}
-            onClick={handleSave}
-          >
-            <Save size={18} strokeWidth={1.75} aria-hidden="true" />
-            <span>Save to {formatDayShort(selectedDate)}</span>
-          </button>
+          <div className={styles.actionStrip} role="region" aria-label="Save or start remix">
+            <button
+              type="button"
+              className={styles.saveBtn}
+              disabled={needsReshuffle}
+              aria-describedby={needsReshuffle ? shufflePromptId : undefined}
+              onClick={handleSave}
+            >
+              <Save size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>Save to {formatDayShort(selectedDate)}</span>
+            </button>
 
-          <button
-            type="button"
-            className={styles.saveStartBtn}
-            onClick={handleSaveAndStart}
-          >
-            <Play size={18} strokeWidth={1.75} aria-hidden="true" />
-            <span>Save &amp; Start Timer</span>
-          </button>
+            <button
+              type="button"
+              className={styles.saveStartBtn}
+              disabled={isRedDay || needsReshuffle}
+              aria-describedby={
+                isRedDay && needsReshuffle
+                  ? `${redNoticeId} ${shufflePromptId}`
+                  : isRedDay
+                    ? redNoticeId
+                    : needsReshuffle
+                      ? shufflePromptId
+                      : undefined
+              }
+              onClick={handleSaveAndStart}
+            >
+              <Play size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>Save &amp; Start</span>
+            </button>
 
-          <button
-            type="button"
-            className={styles.openTodayBtn}
-            onClick={() => onNavigate({ view: 'today', date: selectedDate })}
-          >
-            <span>Open in Today</span>
-            <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
-          </button>
-        </div>
+            <button
+              type="button"
+              className={styles.openIconBtn}
+              aria-label="Open in Today"
+              title="Open in Today"
+              onClick={() => onNavigate({ view: 'today', date: selectedDate })}
+            >
+              <span className={styles.openBtnText}>Open</span>
+              <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
 
-        {isCustomized ? (
-          <button
-            type="button"
-            className={styles.restoreBtn}
-            onClick={() => setConfirmRestoreOpen(true)}
-          >
-            <RotateCcw size={17} strokeWidth={1.75} aria-hidden="true" />
-            <span>Restore Original Day</span>
-          </button>
-        ) : null}
+            {isCustomized ? (
+              <button
+                type="button"
+                className={styles.textActionBtn}
+                onClick={() => setConfirmRestoreOpen(true)}
+              >
+                <RotateCcw size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>Restore original</span>
+              </button>
+            ) : null}
+          </div>
+
+          <div className={styles.blockList}>
+            {blocks.map((block) => {
+              const profileNote = block.notesByProfile?.[equipmentProfile];
+              const displayZone: HeartRateZone =
+                intensity === 'gentle' && block.hrZone >= 4 ? 3 : block.hrZone;
+
+              return (
+                <article key={block.id} className={styles.blockSection}>
+                  <div className={styles.blockHeader}>
+                    <h3 className={styles.blockTitle}>{block.label}</h3>
+                    <div className={styles.blockMeta}>
+                      <span className={styles.blockDur}>
+                        {formatBlockMinutes(block.durationSec)}
+                      </span>
+                      <HrZoneBadge zone={displayZone} maxZone={block.hrZoneMax} compact />
+                      {block.rounds && block.rounds > 1 ? (
+                        <span className={styles.blockRounds}>{`${block.rounds} rds`}</span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {profileNote ? <p className={styles.profileNote}>{profileNote}</p> : null}
+
+                  <ul className={styles.exerciseList} role="list">
+                    {block.exercises.map((slot) => (
+                      <li key={slot.slotId} className={styles.exerciseListItem}>
+                        <RemixExerciseRow
+                          slot={slot}
+                          equipmentProfile={equipmentProfile}
+                          intensity={intensity}
+                          checkInTier={checkInTier}
+                          noFloorTransitions={noFloorTransitions}
+                          exercises={exercises}
+                          swappedExerciseId={slotSwaps[slot.slotId]}
+                          isPinned={pinnedSlotIds.includes(slot.slotId)}
+                          isExpanded={expandedSlotId === slot.slotId}
+                          isSwapOpen={swappingSlotId === slot.slotId}
+                          timerOpen={timerOpen}
+                          onToggleExpand={handleToggleExpand}
+                          onTogglePin={handleTogglePin}
+                          onToggleSwap={handleToggleSwap}
+                          onSwap={handleSwapSlot}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
+        </section>
       </div>
 
       <ConfirmDialog
         open={confirmRestoreOpen}
         title={`Restore original ${formatDayShort(selectedDate)}?`}
-        message="This removes your saved remix, swaps, and custom intensity for this day and brings back the default January 2027 session."
-        confirmLabel="Restore Original"
-        cancelLabel="Keep Custom"
+        message="This removes your saved remix, swaps, and custom effort for this day and brings back the default January 2027 session."
+        confirmLabel="Restore original"
+        cancelLabel="Keep custom"
         tone="danger"
         onConfirm={handleConfirmRestore}
         onCancel={() => setConfirmRestoreOpen(false)}

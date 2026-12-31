@@ -654,7 +654,7 @@ const RAW_EXERCISES: readonly Exercise[] = [
     floorTransition: false,
     braceComfortTier: 'all',
     setupTip: 'Stand near a wall or rack with left fingertips lightly touching for balance.',
-    whySafe: 'Zero-impact ankle and calf strength with zero right-wrist load.',
+    whySafe: 'Low-impact ankle and calf strength with right wrist kept off support.',
     watchOut: 'Avoid bouncing at the bottom or pressing your right hand into the wall.',
     rightArmCue: 'Right arm hangs loose and relaxed at your side.',
     formCues: [
@@ -794,7 +794,7 @@ const RAW_EXERCISES: readonly Exercise[] = [
     floorTransition: false,
     braceComfortTier: 'all',
     setupTip: 'Set one cable handle to chest height using your left hand. Pick a station already near mid height if stiff.',
-    whySafe: 'Trains chest, front shoulder, and trunk anti-rotation with zero right-wrist load.',
+    whySafe: 'Trains chest, front shoulder, and trunk anti-rotation using the left arm only.',
     watchOut: 'Keep your right fingers visibly open when pressing heavy reps.',
     rightArmCue: 'Right hand relaxed and open at your ribs.',
     formCues: [
@@ -935,7 +935,7 @@ const RAW_EXERCISES: readonly Exercise[] = [
     floorTransition: false,
     braceComfortTier: 'all',
     setupTip: 'Use a band already securely looped around a sturdy post. Skip if tying knots is needed.',
-    whySafe: 'Quiet, joint-friendly single-arm pulling with zero right-wrist tension.',
+    whySafe: 'Quiet single-arm pulling using the left hand only; keep right hand relaxed.',
     watchOut: 'Never turn this into a two-handed pull-apart.',
     rightArmCue: 'Right hand resting softly on lower ribs.',
     formCues: [
@@ -961,7 +961,7 @@ const RAW_EXERCISES: readonly Exercise[] = [
     impactLevel: 'zero',
     floorTransition: false,
     braceComfortTier: 'all',
-    setupTip: 'Drop a long bath towel on the floor, step firmly on one end with your left foot, grab the other end in your left hand.',
+    setupTip: 'Anchor one end of a long towel firmly under your front foot. With both feet planted and hips square, hold the other end in your left hand.',
     whySafe: 'Builds real pulling tension anywhere using only a towel and your left hand.',
     watchOut: 'Keep your right fingers soft and avoid holding your breath.',
     rightArmCue: 'Right arm hangs relaxed at your side, open palm.',
@@ -1073,7 +1073,7 @@ const RAW_EXERCISES: readonly Exercise[] = [
     floorTransition: false,
     braceComfortTier: 'all',
     setupTip: 'Pick a light dumbbell from a lower rack tier with your left hand only.',
-    whySafe: 'Light isolation targets the left shoulder with zero right-wrist involvement.',
+    whySafe: 'Light left-shoulder isolation while the right arm stays relaxed and unloaded.',
     watchOut: 'Avoid swinging your torso sideways or stiffening your right fingers.',
     rightArmCue: 'Right arm relaxed and open at your side.',
     formCues: [
@@ -1209,7 +1209,7 @@ const RAW_EXERCISES: readonly Exercise[] = [
     floorTransition: false,
     braceComfortTier: 'all',
     setupTip: 'Use a high pulley with a single D-handle already clipped. Adjust pin with left hand.',
-    whySafe: 'Replaces two-handed rope pressdowns with zero right-wrist load.',
+    whySafe: 'Replaces two-handed rope pressdowns with a left-arm-only option.',
     watchOut: 'Do not lean heavily or clench your right fingers at lockout.',
     rightArmCue: 'Right hand relaxed softly at your ribs.',
     formCues: [
@@ -2115,7 +2115,7 @@ const RAW_EXERCISES: readonly Exercise[] = [
     greenOnly: true,
     amberSwapId: 'ca-squat-calf',
     setupTip: 'Choose a light dumbbell from a low rack strictly with your left hand.',
-    whySafe: 'High-energy full-body conditioning move with zero right-wrist loading.',
+    whySafe: 'Full-body conditioning move using the left hand only; keep right palm open.',
     watchOut: 'Use lighter weight than usual and never clench your right fist overhead.',
     rightArmCue: 'Right arm relaxed slightly out for balance, open palm.',
     formCues: [

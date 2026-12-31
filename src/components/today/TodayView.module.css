@@ -809,12 +809,19 @@
   border-radius: var(--r-lg);
   padding: 14px;
   box-shadow: var(--shadow-1);
-  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  scroll-margin-top: calc(var(--header-mobile-h) + 12px);
+  scroll-margin-bottom: calc(var(--nav-mobile-h) + var(--dock-mobile-h) + 16px);
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .exerciseCard[data-checked="true"] {
   background: color-mix(in srgb, var(--safe-bg) 42%, var(--surface));
   border-color: color-mix(in srgb, var(--safe-bar) 45%, var(--border));
+}
+
+.exerciseCard[data-expanded="true"] {
+  border-color: var(--action-border);
+  box-shadow: inset 3px 0 0 var(--action), var(--shadow-1);
 }
 
 .exerciseRow {
@@ -856,6 +863,13 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.exerciseSurface {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
 }
 
 .exerciseHeading {
@@ -1006,34 +1020,65 @@
   transform: rotate(180deg);
 }
 
-/* Expandable Cues Panel (smooth across browsers, instant on reduced motion) */
-.detailsGrid {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur-med) var(--ease-out);
-}
-
-.detailsGrid[data-open="true"] {
-  grid-template-rows: 1fr;
-}
-
-.detailsInner {
-  overflow: hidden;
-  visibility: hidden;
-}
-
-.detailsGrid[data-open="true"] .detailsInner {
-  visibility: visible;
-}
-
-.detailsContent {
+/* Expanded Inline Demo Panel */
+.expandedPanel {
   margin-top: 12px;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 12px;
   font-size: var(--fs-small);
+}
+
+.moreDetails {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--canvas);
+  overflow: hidden;
+}
+
+.moreDetailsSummary {
+  list-style: none;
+  min-height: 44px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-family: var(--f-display);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--muted);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.moreDetailsSummary::-webkit-details-marker {
+  display: none;
+}
+
+.moreDetailsSummary:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
+
+.moreDetailsChevron {
+  transition: transform var(--dur-fast) var(--ease-out);
+  flex: 0 0 auto;
+}
+
+.moreDetails[open] .moreDetailsChevron {
+  transform: rotate(180deg);
+}
+
+.moreDetailsBody {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .detailsLabel {
@@ -1299,7 +1344,11 @@
   background: var(--header-bg);
   backdrop-filter: blur(14px);
   border-top: 1px solid var(--border);
-  padding: 7px 12px;
+  padding:
+    7px
+    max(12px, env(safe-area-inset-right))
+    7px
+    max(12px, env(safe-area-inset-left));
 }
 
 .actionDockInner {
@@ -1357,6 +1406,48 @@
   background: var(--subtle);
 }
 
+/* Narrow zoom (e.g. 150% zoom on 390px phone -> ~260px CSS width) */
+@media (max-width: 300px) {
+  .checkInButtons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actionDockInner {
+    gap: 6px;
+  }
+
+  .dockStartBtn {
+    min-width: 0;
+    padding: 0 10px;
+    font-size: 0.84rem;
+    gap: 5px;
+  }
+
+  .dockEquipBtn {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 10px;
+    font-size: 0.7rem;
+    gap: 4px;
+  }
+}
+
+/* Short landscape phones (e.g. 844x390) */
+@media (max-height: 460px) and (orientation: landscape) and (max-width: 899px) {
+  .actionDock {
+    padding:
+      4px
+      max(12px, env(safe-area-inset-right))
+      4px
+      max(12px, env(safe-area-inset-left));
+  }
+
+  .dockStartBtn,
+  .dockEquipBtn {
+    min-height: 44px;
+  }
+}
+
 /* Tablet tweaks */
 @media (min-width: 600px) {
   .pickerGrid {
@@ -1384,6 +1475,11 @@
 
 /* Desktop 2-Column Editorial Layout (>= 900px) */
 @media (min-width: 900px) {
+  .exerciseCard {
+    scroll-margin-top: calc(var(--header-desktop-h) + 16px);
+    scroll-margin-bottom: 24px;
+  }
+
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.95fr);

@@ -3,7 +3,7 @@ import type { WristSafeBadgeProps } from '../../types/store';
 import styles from './common.module.css';
 
 export function WristSafeBadge({ compact = false, label }: WristSafeBadgeProps) {
-  const text = label ?? (compact ? '0% R-Wrist' : '0% Right Wrist Load');
+  const text = label ?? (compact ? 'Guard on' : 'Right wrist · Guard on');
   return (
     <span
       className={`${styles.badge} ${styles.wristSafeBadge} ${compact ? styles.badgeCompact : ''}`}

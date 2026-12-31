@@ -580,7 +580,7 @@ export const WEEK_2_DAYS: readonly WorkoutDay[] = [
       'Halfway through January. We shift 5 seconds from rest into work compared to Week 1 (45s on, 25s off). Celebrate how natural your one-handed rhythm feels now.',
     milestone: {
       badge: 'Day 16 · Halfway',
-      message: 'Halfway through the 31-day January plan with 0% right-wrist load. Brilliant consistency.',
+      message: 'Halfway through the 31-day January plan with your right wrist guarded. Steady consistency.',
       kind: 'midpoint',
     },
     remixable: true,

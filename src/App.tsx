@@ -26,6 +26,7 @@ import type { RemixConfig, ToastMessage } from './types/store';
 import type { EquipmentProfile, WorkoutBlock, WorkoutDay } from './types/workout';
 import {
   computeProgressSummary,
+  formatShortDate,
   getDayNumber,
   resolveDefaultProgramDate,
   sanitizeProgramDate,
@@ -184,13 +185,50 @@ export function App() {
     onComplete: handleTimerComplete,
   });
 
+  const timerPause = timer.pause;
+  const timerStatus = timer.snapshot.status;
+  const timerSnapshotDate = timer.snapshot.date;
+
+  // Auto-pause an active timer if its own day is switched to a red check-in.
+  // Unrelated days remain unaffected.
+  useEffect(() => {
+    if (timerStatus === 'running' && store.state.checkIns[timerSnapshotDate]?.tier === 'red') {
+      timerPause();
+      notify(
+        `Timer paused for ${formatShortDate(timerSnapshotDate)} after a sore or swollen check-in. End the timer, log a rest day, or update Wrist check.`,
+        'warn',
+      );
+    }
+  }, [notify, store.state.checkIns, timerPause, timerSnapshotDate, timerStatus]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (
+      timer.snapshot.status !== 'running' &&
+      store.state.checkIns[timer.snapshot.date]?.tier === 'red'
+    ) {
+      notify(
+        `Sore or swollen check-in logged for ${formatShortDate(timer.snapshot.date)}. End the timer, log a rest day, or update Wrist check before continuing.`,
+        'warn',
+      );
+      return;
+    }
+    timer.togglePlay();
+  }, [notify, store.state.checkIns, timer]);
+
   const handleStartTimer = useCallback(
     (targetDate: string) => {
       const safeDate = sanitizeProgramDate(targetDate, defaultDate);
+      if (store.state.checkIns[safeDate]?.tier === 'red') {
+        notify(
+          `Sore or swollen check-in logged for ${formatShortDate(safeDate)}. Log a rest day or update Wrist check before starting.`,
+          'warn',
+        );
+        return;
+      }
       setTimerDate(safeDate);
       timer.openTimer(safeDate);
     },
-    [defaultDate, timer],
+    [defaultDate, notify, store.state.checkIns, timer],
   );
 
   const handleCompleteAndClose = useCallback(() => {
@@ -200,7 +238,7 @@ export function App() {
     timer.endTimer();
     if (!alreadyDone) {
       notify(
-        `Day ${getDayNumber(completedDate)} logged complete. Zero right wrist load.`,
+        `Day ${getDayNumber(completedDate)} logged complete. Guard on; no right-hand support.`,
         'safe',
       );
     }
@@ -299,6 +337,7 @@ export function App() {
             onNavigate={navigate}
             onStartTimer={handleStartTimer}
             onNotify={notify}
+            timerOpen={timer.snapshot.isOpen}
           />
         ) : route.view === 'safety' ? (
           <SafetyView
@@ -324,6 +363,7 @@ export function App() {
             equipmentProfiles={EQUIPMENT_PROFILES}
             store={store}
             timerSnapshot={timer.snapshot}
+            timerOpen={timer.snapshot.isOpen}
             onStartTimer={handleStartTimer}
             onNavigate={navigate}
             onNotify={notify}
@@ -338,7 +378,8 @@ export function App() {
         snapshot={timer.snapshot}
         muted={store.state.timerMuted}
         isDayCompleted={isTimerDayCompleted}
-        onTogglePlay={timer.togglePlay}
+        exercises={EXERCISES}
+        onTogglePlay={handleTogglePlay}
         onSkipNext={timer.skipNext}
         onSkipPrev={timer.skipPrev}
         onAdjustSeconds={timer.adjustSeconds}

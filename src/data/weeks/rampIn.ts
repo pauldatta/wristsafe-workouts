@@ -117,7 +117,7 @@ export const RAMP_IN_DAYS: readonly WorkoutDay[] = [
       'Welcome to Day 1. Keep effort easy and curious today while testing how your brace feels during warm, steady cardio. Rest your right arm softly and enjoy zero pressure.',
     milestone: {
       badge: 'Day 1 · Kickoff',
-      message: 'One good wrist. Zero missed days. Today is all about learning your calm one-handed groove.',
+      message: 'Guard on. Rest when you need to. Today is all about learning your calm one-handed groove.',
       kind: 'start',
     },
     remixable: true,

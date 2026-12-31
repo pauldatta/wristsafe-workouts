@@ -151,6 +151,24 @@ beforeAll(() => {
   if (typeof Element !== 'undefined') {
     Element.prototype.scrollIntoView = vi.fn();
   }
+
+  if (typeof HTMLMediaElement !== 'undefined') {
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => Promise.resolve()),
+    });
+    Object.defineProperty(HTMLMediaElement.prototype, 'pause', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    });
+    Object.defineProperty(HTMLMediaElement.prototype, 'load', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    });
+  }
 });
 
 beforeEach(() => {
@@ -193,13 +211,14 @@ describe('WristSafe Workouts app integration', () => {
     assertZeroInlineStyles(container);
 
     fireEvent.click(within(bottomNav!).getByText('Remix'));
-    expect(container.querySelector('h1')).toHaveTextContent(/Remix a 45-minute session/i);
+    expect(container.querySelector('h1')).toHaveTextContent(/Remix a session/i);
     expect(document.title).toContain('Remix Workout');
     assertZeroInlineStyles(container);
 
     fireEvent.click(within(bottomNav!).getByText('Safety'));
-    expect(container.querySelector('h1')).not.toBeNull();
+    expect(container.querySelector('h1')).toHaveTextContent(/Wrist check/i);
     expect(document.title).toContain('Wrist-Safe Playbook');
+    expect(screen.queryByText(/0% R-Wrist|0% Right Wrist Load|Zero missed days/i)).not.toBeInTheDocument();
     assertZeroInlineStyles(container);
   });
 
@@ -305,10 +324,10 @@ describe('WristSafe Workouts app integration', () => {
     render(<App />);
 
     const checkInGroup = screen.getByRole('group', { name: 'Right wrist comfort today' });
-    fireEvent.click(within(checkInGroup).getByRole('button', { name: 'Mild tightness' }));
+    fireEvent.click(within(checkInGroup).getByRole('button', { name: 'Tired' }));
 
     expect(screen.getAllByText('Amber swap').length).toBeGreaterThan(0);
-    expect(screen.getByText(/auto-swapped to gentler wrist-safe alternatives/i)).toBeInTheDocument();
+    expect(screen.getByText(/auto-swapped to gentler/i)).toBeInTheDocument();
 
     fireEvent.click(within(checkInGroup).getByRole('button', { name: 'Sore or swollen' }));
     const restBtn = screen.getByRole('button', { name: /Log Guilt-Free Rest Day/i });
@@ -378,21 +397,118 @@ describe('WristSafe Workouts app integration', () => {
     window.location.hash = '#/remix/2027-01-05';
     const { container } = render(<App />);
 
-    fireEvent.click(screen.getByText('Shuffle Fresh 45-Min Workout').closest('button')!);
-    expect(screen.getByText('Fresh mix #1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle session' }));
+    expect(screen.getByText(/Fresh mix #1/)).toBeInTheDocument();
     expect(screen.getByText('45:00')).toBeInTheDocument();
     assertZeroInlineStyles(container);
 
     fireEvent.click(screen.getByText('Save to Jan 5').closest('button')!);
-    const restoreBtn = screen.getByText('Restore Original Day').closest('button');
-    expect(restoreBtn).not.toBeNull();
+    const restoreBtn = screen.getByRole('button', { name: 'Restore original' });
+    expect(restoreBtn).toBeInTheDocument();
 
-    fireEvent.click(restoreBtn!);
+    fireEvent.click(restoreBtn);
     expect(screen.getByText('Restore original Jan 5?')).toBeInTheDocument();
     expect(spies.confirm).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByText('Restore Original').closest('button')!);
-    expect(screen.queryByText('Restore Original Day')).not.toBeInTheDocument();
+    const confirmDialog = screen.getByRole('dialog');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Restore original' }));
+    expect(screen.queryByRole('button', { name: 'Restore original' })).not.toBeInTheDocument();
+  });
+
+  it('blocks starting or continuing through a red check-in and auto-pauses only that day', () => {
+    window.location.hash = '#/today/2027-01-01';
+    render(<App />);
+
+    // Start Day 1 while green, then minimize.
+    fireEvent.click(screen.getAllByRole('button', { name: /Start 45-Min Timer/i })[0]);
+    const timerDialog = screen.getByRole('dialog');
+    expect(within(timerDialog).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    fireEvent.click(within(timerDialog).getByRole('button', { name: 'Minimize timer', hidden: true }));
+    expect(document.querySelector('dialog[open]')).toBeNull();
+
+    // Browse to Day 5 and mark Day 5 red; Day 1 timer must stay running and Day 5 start must be blocked.
+    window.location.hash = '#/today/2027-01-05';
+    fireEvent(window, new HashChangeEvent('hashchange'));
+    const day5CheckIn = screen.getByRole('group', { name: 'Right wrist comfort today' });
+    fireEvent.click(within(day5CheckIn).getByRole('button', { name: 'Sore or swollen' }));
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Start 45-Min Timer/i })[0]);
+    expect(document.querySelector('dialog[open]')).toBeNull();
+    expect(
+      screen.getAllByText(/Sore or swollen check-in logged for .*Jan 5/i).length,
+    ).toBeGreaterThan(0);
+
+    // Return to Day 1: its active timer must still be running (not paused by Day 5).
+    window.location.hash = '#/today/2027-01-01';
+    fireEvent(window, new HashChangeEvent('hashchange'));
+    fireEvent.click(screen.getAllByRole('button', { name: /Resume · \d{2}:\d{2}/ })[0]);
+    let reopened = screen.getByRole('dialog');
+    expect(within(reopened).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Minimize timer', hidden: true }));
+
+    // Now mark Day 1 itself red: its active timer auto-pauses and refuses to resume.
+    const day1CheckIn = screen.getByRole('group', { name: 'Right wrist comfort today' });
+    fireEvent.click(within(day1CheckIn).getByRole('button', { name: 'Sore or swollen' }));
+    expect(screen.getAllByText(/Timer paused for .*Jan 1/i).length).toBeGreaterThan(0);
+
+    // Reopen via mini pill (allowed so user can end/review) and confirm Resume is blocked.
+    const miniBtn = document.querySelector<HTMLButtonElement>('button[aria-label^="Open workout timer"]');
+    expect(miniBtn).not.toBeNull();
+    fireEvent.click(miniBtn!);
+    reopened = screen.getByRole('dialog');
+    const resumeBtn = within(reopened).getByRole('button', { name: 'Resume' });
+    fireEvent.click(resumeBtn);
+    expect(within(reopened).getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    expect(within(reopened).queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+
+    // Ending via ConfirmDialog still works on a red day.
+    fireEvent.click(within(reopened).getByRole('button', { name: 'End workout timer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'End timer' }));
+    expect(document.querySelector('dialog[open]')).toBeNull();
+  });
+
+  it('wires Remix Save & Start to the timer and pauses/unmounts underlying Remix demo while open', () => {
+    window.location.hash = '#/remix/2027-01-05';
+    const { container } = render(<App />);
+
+    const kitGroup = screen.getByRole('group', { name: /^Equipment$/i });
+    fireEvent.click(within(kitGroup).getByRole('button', { name: 'Home' }));
+    const intensityGroup = screen.getByRole('group', { name: /Workout effort preset|Effort|Intensity/i });
+    fireEvent.click(within(intensityGroup).getByRole('button', { name: 'Gentle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle session' }));
+
+    // Expand one drill row in Remix to mount its inline ExerciseDemo (video figure or text-only div).
+    const rowToggle = container.querySelector<HTMLButtonElement>(
+      '[data-expanded="false"] button[aria-expanded="false"]',
+    );
+    expect(rowToggle).not.toBeNull();
+    fireEvent.click(rowToggle!);
+    expect(container.querySelectorAll('[data-exercise-id]').length).toBe(1);
+
+    // Save & Start persists kit/intensity/override, opens timer, and unmounts the underlying Remix demo.
+    fireEvent.click(screen.getByRole('button', { name: /Save & Start/i }));
+    const timerDialog = screen.getByRole('dialog');
+    expect(timerDialog).toHaveAttribute('open');
+    expect(timerDialog.querySelector('h2')).not.toBeNull();
+
+    const mainEl = container.querySelector('main')!;
+    expect(mainEl.querySelectorAll('[data-exercise-id]').length).toBe(0);
+
+    const savedRaw = window.localStorage.getItem(STATE_STORAGE_KEY);
+    expect(savedRaw).toBeTruthy();
+    const parsed = parseImportAppState(savedRaw!);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.state.equipmentProfile).toBe('home-minimal');
+      expect(parsed.state.intensity).toBe('gentle');
+      expect(parsed.state.customOverrides['2027-01-05']?.remixedBlocks?.length).toBeGreaterThan(0);
+    }
+
+    // Minimizing the timer unmounts TimerOverlay and restores the Remix expanded demo (still 1 active player).
+    fireEvent.click(within(timerDialog).getByRole('button', { name: 'Minimize timer', hidden: true }));
+    expect(document.querySelector('dialog[open]')).toBeNull();
+    expect(mainEl.querySelectorAll('[data-exercise-id]').length).toBe(1);
+    assertZeroInlineStyles(container);
   });
 });
 

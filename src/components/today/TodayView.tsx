@@ -29,6 +29,7 @@ import {
   formatShortDate,
   getAdjacentDate,
 } from '../../utils/dateUtils';
+import { resolveSlotExercise } from '../../utils/timerTimeline';
 import { ArchetypeBadge } from '../common/ArchetypeBadge';
 import { BodyFocusSvg } from '../common/BodyFocusSvg';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -64,12 +65,12 @@ const INTENSITY_OPTIONS: readonly {
 }[] = [
   { id: 'gentle', label: 'Gentle', hint: 'RPE 5 to 6 · extra rest, caps peaks at Z3' },
   { id: 'standard', label: 'Standard', hint: 'RPE 7 to 8 · programmed studio pacing' },
-  { id: 'spicy', label: 'Spicy', hint: 'RPE 8 to 9 · crisp peaks, still 0% right wrist load' },
+  { id: 'spicy', label: 'Spicy', hint: 'RPE 8 to 9 · crisp peaks, keep right wrist unloaded in guard' },
 ];
 
 const CHECK_IN_OPTIONS: readonly { readonly tier: CheckInTier; readonly label: string }[] = [
   { tier: 'green', label: 'Comfy' },
-  { tier: 'amber', label: 'Mild tightness' },
+  { tier: 'amber', label: 'Tired' },
   { tier: 'red', label: 'Sore or swollen' },
 ];
 
@@ -105,27 +106,35 @@ export function TodayView({
   equipmentProfiles,
   store,
   timerSnapshot,
+  timerOpen,
   onStartTimer,
   onNavigate,
   onNotify,
 }: TodayViewProps) {
+  const isTimerOpen = timerOpen ?? timerSnapshot.isOpen;
+  const [expandedSlotId, setExpandedSlotId] = useState<string | null>(null);
   const [swapSlotId, setSwapSlotId] = useState<string | null>(null);
   const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
-
-  useEffect(() => {
-    setSwapSlotId(null);
-    setRestoreConfirmOpen(false);
-  }, [day.date]);
 
   const { state } = store;
   const equipmentProfile = state.equipmentProfile;
   const override = state.customOverrides[day.date];
+
+  useEffect(() => {
+    setExpandedSlotId(null);
+    setSwapSlotId(null);
+    setRestoreConfirmOpen(false);
+  }, [day.date]);
+
+  useEffect(() => {
+    setExpandedSlotId(null);
+  }, [override?.remixedBlocks]);
   const intensity = override?.intensity ?? state.intensity;
   const checkIn = state.checkIns[day.date];
   const isCompleted = state.completedDates.includes(day.date);
   const isRestProtected = state.restProtectedDates.includes(day.date);
+  const isRedCheckIn = checkIn?.tier === 'red';
   const hasOverride = Boolean(override);
-  const isAmberActive = checkIn?.tier === 'amber';
 
   const currentProfileMeta =
     equipmentProfiles.find((item) => item.id === equipmentProfile) ?? equipmentProfiles[0];
@@ -144,31 +153,20 @@ export function TodayView({
 
       const blocks: ResolvedBlock[] = activeBlocks.map((block) => {
         const slots: ResolvedSlot[] = block.exercises.map((blockExercise) => {
-          const baseId =
-            blockExercise.exerciseByProfile[equipmentProfile] ??
-            blockExercise.exerciseByProfile['compact-studio'] ??
-            blockExercise.exerciseByProfile['full-gym'];
-          const defaultExercise = exercises[baseId] ?? null;
-          const customSwapId = override?.slotSwaps?.[blockExercise.slotId];
-          const hasValidCustom = Boolean(customSwapId && exercises[customSwapId]);
-          let resolved = hasValidCustom && customSwapId ? exercises[customSwapId] : defaultExercise;
-          let isAmberSwap = false;
-
-          if (
-            isAmberActive &&
-            resolved &&
-            (resolved.braceComfortTier === 'green-only' || resolved.greenOnly) &&
-            resolved.amberSwapId &&
-            exercises[resolved.amberSwapId]
-          ) {
-            resolved = exercises[resolved.amberSwapId];
-            isAmberSwap = true;
+          const resolvedSlot = resolveSlotExercise(
+            blockExercise,
+            equipmentProfile,
+            override?.slotSwaps,
+            checkIn?.tier ?? 'green',
+            exercises,
+          );
+          const defaultExercise = exercises[resolvedSlot.originalExerciseId] ?? null;
+          const resolved = resolvedSlot.exercise ?? defaultExercise;
+          const isAmberSwap = resolvedSlot.isAmberSwap;
+          if (isAmberSwap) {
             amberCount += 1;
           }
-
-          const isCustomSwap = Boolean(
-            hasValidCustom && customSwapId && customSwapId !== baseId && !isAmberSwap,
-          );
+          const isCustomSwap = Boolean(resolvedSlot.isCustomSwap && !isAmberSwap);
           const candidateIds = collectCandidateIds(blockExercise, defaultExercise, resolved);
 
           if (resolved) {
@@ -204,10 +202,10 @@ export function TodayView({
       };
     }, [
       activeBlocks,
+      checkIn?.tier,
       day.date,
       equipmentProfile,
       exercises,
-      isAmberActive,
       override?.slotSwaps,
       state.checkedSlots,
     ]);
@@ -253,11 +251,14 @@ export function TodayView({
     ? `Resume · ${formatClock(timerSnapshot.stepRemainingSec)}`
     : 'Start 45-Min Timer';
 
-  const useHeroVideo = day.date === defaultDate && !override?.remixedArchetypeId;
-  const posterFile = useHeroVideo
+  // Show the Gentle Kickoff intro loop on the default day only when no drill is selected
+  // and no timer is active; StudioMedia handles reduced-motion, saveData, and pause control.
+  const useDefaultCover = day.date === defaultDate && !override?.remixedArchetypeId;
+  const posterFile = useDefaultCover
     ? 'hero-poster.webp'
     : archetype?.mediaFile ?? 'hero-poster.webp';
-  const videoFile = useHeroVideo ? 'hero-loop.mp4' : undefined;
+  const heroVideoFile =
+    useDefaultCover && !expandedSlotId && !isTimerOpen ? 'hero-loop.mp4' : undefined;
 
   const displayPrimaryZone: HeartRateZone =
     intensity === 'gentle' ? (Math.min(day.primaryHrZone, 3) as HeartRateZone) : day.primaryHrZone;
@@ -299,7 +300,7 @@ export function TodayView({
     onNotify(
       wasCompleted
         ? `Day ${day.dayNumber} marked incomplete.`
-        : `Day ${day.dayNumber} logged complete. Zero right wrist load.`,
+        : `Day ${day.dayNumber} logged complete. Keep right wrist unloaded in guard.`,
       wasCompleted ? 'info' : 'safe',
     );
   };
@@ -309,7 +310,10 @@ export function TodayView({
     if (tier === 'green') {
       onNotify('Brace check-in saved: comfy.', 'safe');
     } else if (tier === 'amber') {
-      onNotify('Amber comfort active. Higher-demand drills auto-swap when available.', 'warn');
+      onNotify(
+        'Lighter option active. Gentler swaps apply when available; stop for new or worsening wrist symptoms.',
+        'warn',
+      );
     } else {
       onNotify('Rest is smart. Consider logging a guilt-free rest day.', 'warn');
     }
@@ -347,14 +351,14 @@ export function TodayView({
         </div>
       ) : null}
 
-      {/* Editorial Hero Card */}
+      {/* Editorial Cover Card */}
       <section className={`${styles.hero} ${styles.colMain}`} aria-labelledby="today-workout-title">
         <StudioMedia
           posterFile={posterFile}
-          videoFile={videoFile}
-          alt={`${archetype?.name ?? 'WristSafe'} sunlit studio session preview with zero right wrist load`}
+          videoFile={heroVideoFile}
+          alt={`${archetype?.name ?? 'WristSafe'} sunlit studio session cover`}
           category={archetype?.category ?? 'hybrid'}
-          focal={archetype?.id === 'single-side-strong' && !useHeroVideo ? 'upper' : 'center'}
+          focal={archetype?.id === 'single-side-strong' && !useDefaultCover ? 'upper' : 'center'}
           priority="high"
           ratio="wide"
           className={styles.heroMedia}
@@ -467,8 +471,8 @@ export function TodayView({
           <div className="note note-warn">
             <p>
               {amberSwapCount > 0
-                ? `${amberSwapCount} ${amberSwapCount === 1 ? 'drill' : 'drills'} auto-swapped to gentler wrist-safe alternatives.`
-                : 'Amber comfort is active. Every drill in this session is already brace-friendly.'}
+                ? `${amberSwapCount} ${amberSwapCount === 1 ? 'drill' : 'drills'} auto-swapped to gentler wrist-safe alternatives. Lighter option only, not exercise clearance; stop for new or worsening wrist symptoms.`
+                : 'Lighter option active (not exercise clearance). Stop for any new or worsening wrist symptoms; leave the brace as prescribed.'}
             </p>
             {intensity !== 'gentle' ? (
               <div className={styles.checkInBannerActions}>
@@ -522,11 +526,17 @@ export function TodayView({
           <button
             type="button"
             className={styles.primaryBtn}
+            aria-disabled={isRedCheckIn ? 'true' : undefined}
             onClick={() => onStartTimer(day.date)}
           >
             <Play size={18} strokeWidth={2.2} aria-hidden="true" />
             <span className="tabular">{startCtaLabel}</span>
           </button>
+          {isRedCheckIn ? (
+            <p className={styles.controlHint}>
+              Timer paused for today&apos;s red wrist check. Log rest or update your check-in to start.
+            </p>
+          ) : null}
 
           <div className={styles.launchSecondaryRow}>
             <button
@@ -698,12 +708,21 @@ export function TodayView({
                           blockHrZone={block.hrZone}
                           intensity={intensity}
                           checked={checked}
+                          expanded={expandedSlotId === slot.blockExercise.slotId}
+                          timerOpen={isTimerOpen}
                           isAmberSwap={slot.isAmberSwap}
                           isCustomSwap={slot.isCustomSwap}
                           canSwap={canSwap}
                           equipmentLabels={equipmentLabels}
                           onToggleChecked={() =>
                             store.toggleSlotChecked(day.date, slot.blockExercise.slotId)
+                          }
+                          onToggleExpanded={() =>
+                            setExpandedSlotId((prev) =>
+                              prev === slot.blockExercise.slotId
+                                ? null
+                                : slot.blockExercise.slotId,
+                            )
                           }
                           onOpenSwap={() => setSwapSlotId(slot.blockExercise.slotId)}
                         />
@@ -734,7 +753,7 @@ export function TodayView({
           </h2>
           <p className={styles.blockSummary}>
             {isCompleted
-              ? 'Logged locally on this device with zero right wrist load.'
+              ? 'Logged locally on this device. Keep your right wrist in its brace and unloaded.'
               : 'Check off movements as you go, or log the full day whenever you finish.'}
           </p>
         </div>

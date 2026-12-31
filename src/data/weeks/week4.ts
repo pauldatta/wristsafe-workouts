@@ -86,7 +86,7 @@ function cooldown420(prefix: string, a: ExerciseId, b: ExerciseId, c: ExerciseId
 /**
  * Week 4: Consolidate & Taper (Mon Jan 25 to Sun Jan 31, 2027).
  * ~18 to 20% lower working volume, RPE 6 to 6.5, 3 to 4 RIR, stays below Z4.
- * Thu Jan 28 carries the Day 28 4-Week Milestone; ALL 31 days stay strictly 0% right-wrist load.
+ * Thu Jan 28 carries the Day 28 4-Week Milestone; ALL 31 days keep the right wrist guarded and unloaded.
  */
 export const WEEK_4_DAYS: readonly WorkoutDay[] = [
   {
@@ -403,11 +403,11 @@ export const WEEK_4_DAYS: readonly WorkoutDay[] = [
     focusRegions: ['mobility', 'posture-upper-back', 'cardio'],
     wristLoad: 'none',
     coachBrief:
-      'Huge milestone: 28 days of showing up while protecting your healing right wrist. Today stays a gentle mid-week reset, and Days 29 to 31 stay at 0% right-wrist load until your clinician clears you.',
+      'Huge milestone: 28 days of showing up while protecting your healing right wrist. Today stays a gentle mid-week reset, and Days 29 to 31 keep your right wrist guarded and unloaded until your clinician clears you.',
     milestone: {
       badge: 'Day 28 · 4-Week Milestone',
       message:
-        'Four full weeks complete. Days 29 to 31 stay strictly at 0% right-wrist load until your doctor or physiotherapist clears you to reload.',
+        'Four full weeks complete. Days 29 to 31 keep your right wrist guarded and unloaded until your doctor or physiotherapist clears you to reload.',
       kind: 'four-week-check',
     },
     remixable: true,
@@ -506,7 +506,7 @@ export const WEEK_4_DAYS: readonly WorkoutDay[] = [
     focusRegions: ['hamstrings-glutes', 'core', 'cardio'],
     wristLoad: 'none',
     coachBrief:
-      'Keep your right wrist protected at 0% load until your clinician confirms clearance. Today stays brisk, upbeat, and comfortably below Zone 4.',
+      'Keep your right wrist guarded and unloaded until your clinician confirms clearance. Today stays brisk, upbeat, and comfortably below Zone 4.',
     remixable: true,
     blocks: [
       warmup('d29', 360),
@@ -623,7 +623,7 @@ export const WEEK_4_DAYS: readonly WorkoutDay[] = [
     focusRegions: ['quads-glutes', 'hamstrings-glutes', 'left-upper', 'core', 'cardio'],
     wristLoad: 'none',
     coachBrief:
-      'Your final Saturday circuit of January. Balanced 35s work and 35s rest keep energy high without tipping into fatigue, still strictly 0% right-wrist load.',
+      'Your final Saturday circuit of January. Balanced 35s work and 35s rest keep energy steady without pushing into fatigue, with your right wrist guarded and unloaded.',
     remixable: true,
     blocks: [
       warmup('d30', 360),
@@ -704,7 +704,7 @@ export const WEEK_4_DAYS: readonly WorkoutDay[] = [
     focusRegions: ['mobility', 'posture-upper-back', 'cardio'],
     wristLoad: 'none',
     coachBrief:
-      'You made it through all of January with one good wrist and zero missed momentum. Keep your right wrist at 0% load until your doctor or physiotherapist signs off on gradual reloading.',
+      'You made it through all of January while protecting your healing right wrist. Keep your right wrist guarded and unloaded until your doctor or physiotherapist signs off on gradual reloading.',
     milestone: {
       badge: 'Day 31 · Full January',
       message:

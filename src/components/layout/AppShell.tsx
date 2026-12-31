@@ -93,7 +93,7 @@ export function AppShell({
               Jump to Today
             </a>
           ) : (
-            <span>One good wrist. Zero missed days.</span>
+            <span>Right-side caution · Stop for pain, swelling, or tingling.</span>
           )}
         </div>
       </div>
@@ -143,11 +143,17 @@ export function AppShell({
       ) : null}
 
       <footer
-        className={hasBottomDock ? `${styles.footer} ${styles.footerWithDock}` : styles.footer}
+        className={[
+          styles.footer,
+          hasBottomDock ? styles.footerWithDock : '',
+          showMinimizedTimer ? styles.footerWithMiniTimer : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <div className={styles.footerInner}>
           <p className={styles.footerText}>
-            WristSafe Workouts · 0% right wrist load · Progress stays locally on this device.
+            WristSafe Workouts · Right wrist · Guard on · Progress stays locally on this device.
           </p>
           <p className={styles.footerText}>
             Not medical advice. Always follow your doctor or physiotherapist.

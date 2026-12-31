@@ -12,11 +12,14 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { getExerciseDemo } from '../../data/exerciseDemos';
+import { getExerciseById } from '../../data/exercises';
 import type { TimelineSegment, TimerOverlayProps } from '../../types/store';
 import type { TimerStep } from '../../types/workout';
 import { formatClock } from '../../utils/dateUtils';
 import { mediaUrl } from '../../utils/mediaUrl';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { ExerciseDemo } from '../common/ExerciseDemo';
 import { HrZoneBadge } from '../common/HrZoneBadge';
 import { TimelineBarSvg } from '../common/TimelineBarSvg';
 import { getPhaseTone, ProgressRing } from './ProgressRing';
@@ -24,34 +27,47 @@ import styles from './TimerOverlay.module.css';
 
 const CLOSE_REQUEST_ONLY_ATTRS = { closedby: 'closerequest' } as Record<string, string>;
 
-interface NavigatorWithConnection {
-  readonly connection?: {
-    readonly saveData?: boolean;
+function parseStepSide(subtitle?: string): { readonly side: 'Left' | 'Right'; readonly unit: 'leg' | 'side' } | null {
+  if (!subtitle) {
+    return null;
+  }
+  const match = /^(Left|Right) (leg|side)\b/i.exec(subtitle.trim());
+  if (!match) {
+    return null;
+  }
+  return {
+    side: match[1].toLowerCase() === 'left' ? 'Left' : 'Right',
+    unit: match[2].toLowerCase() === 'leg' ? 'leg' : 'side',
   };
 }
 
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-
-function readReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
+function getUpNextDisplayTitle(step: TimerStep, nextStep: TimerStep | null): string {
+  if (!nextStep) {
+    return 'Final interval, finish strong';
   }
-  try {
-    return window.matchMedia(REDUCED_MOTION_QUERY).matches;
-  } catch {
-    return false;
+  const currentSide = parseStepSide(step.subtitle);
+  const nextSide = parseStepSide(nextStep.subtitle);
+  if (
+    currentSide &&
+    nextSide &&
+    currentSide.side !== nextSide.side &&
+    step.exerciseId &&
+    step.exerciseId === nextStep.exerciseId &&
+    step.slotId === nextStep.slotId
+  ) {
+    return nextSide.unit === 'leg'
+      ? `Switch legs · ${nextSide.side} leg`
+      : `Switch sides · ${nextSide.side} side`;
   }
+  return nextStep.title;
 }
 
-function readSaveData(): boolean {
-  if (typeof navigator === 'undefined') {
-    return false;
+function formatSubtitleWithoutSide(subtitle?: string): string | undefined {
+  if (!subtitle) {
+    return undefined;
   }
-  try {
-    return Boolean((navigator as unknown as NavigatorWithConnection).connection?.saveData);
-  } catch {
-    return false;
-  }
+  const stripped = subtitle.replace(/^(Left|Right) (leg|side)\s*·\s*/i, '').trim();
+  return stripped.length > 0 ? stripped : undefined;
 }
 
 function getPhaseDisplayLabel(step: TimerStep): string {
@@ -107,6 +123,7 @@ export function TimerOverlay({
   snapshot,
   muted,
   isDayCompleted,
+  exercises,
   onTogglePlay,
   onSkipNext,
   onSkipPrev,
@@ -119,28 +136,9 @@ export function TimerOverlay({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
-  const [saveData] = useState(readSaveData);
-  const [ambientVideoFailed, setAmbientVideoFailed] = useState(false);
   const [ambientPosterOk, setAmbientPosterOk] = useState(true);
   const [announcement, setAnnouncement] = useState('');
   const lastAnnouncedKeyRef = useRef('');
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const mediaQuery = window.matchMedia(REDUCED_MOTION_QUERY);
-    const handleChange = (event: MediaQueryListEvent) => {
-      setReducedMotion(event.matches);
-    };
-    setReducedMotion(mediaQuery.matches);
-    if (typeof mediaQuery.addEventListener === 'function') {
-      mediaQuery.addEventListener('change', handleChange);
-      return () => mediaQuery.removeEventListener('change', handleChange);
-    }
-    return undefined;
-  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -182,7 +180,7 @@ export function TimerOverlay({
     if (snapshot.status === 'finished') {
       if (lastAnnouncedKeyRef.current !== 'finished') {
         lastAnnouncedKeyRef.current = 'finished';
-        setAnnouncement('Workout complete. 45 minutes finished with zero right wrist load.');
+        setAnnouncement('Workout complete. 45 minutes finished.');
       }
       return;
     }
@@ -212,6 +210,21 @@ export function TimerOverlay({
   const phaseTone = step ? getPhaseTone(step.phase) : 'prep';
   const totalRemainingSec = Math.max(0, snapshot.totalDurationSec - snapshot.totalElapsedSec);
 
+  const isMovementStep =
+    !isFinished && Boolean(step) && (step!.phase === 'work' || step!.phase === 'steady');
+  const activeExercise =
+    isMovementStep && step?.exerciseId
+      ? exercises && Object.prototype.hasOwnProperty.call(exercises, step.exerciseId)
+        ? exercises[step.exerciseId]
+        : getExerciseById(step.exerciseId)
+      : undefined;
+  const activeDemo = activeExercise ? getExerciseDemo(activeExercise.id) : undefined;
+  const showActiveDemo = Boolean(isMovementStep && activeExercise && activeDemo);
+  const showMachineTextFallback = Boolean(isMovementStep && activeExercise && !activeDemo);
+  const currentSide = step ? parseStepSide(step.subtitle) : null;
+  const subtitleDetail = step ? formatSubtitleWithoutSide(step.subtitle) : undefined;
+  const upNextTitle = step ? getUpNextDisplayTitle(step, nextStep) : '';
+
   const handleRequestExit = () => {
     if (isActive) {
       setConfirmEndOpen(true);
@@ -231,21 +244,13 @@ export function TimerOverlay({
       }}
       {...CLOSE_REQUEST_ONLY_ATTRS}
     >
-      <div className={styles.shell} data-phase-tone={isFinished ? 'work' : phaseTone}>
-        <div className={styles.ambientLayer} aria-hidden="true">
-          {!reducedMotion && !saveData && !ambientVideoFailed ? (
-            <video
-              className={styles.ambientMedia}
-              src={mediaUrl('ambient-flow.mp4')}
-              poster={mediaUrl('ambient-flow-poster.webp')}
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="metadata"
-              onError={() => setAmbientVideoFailed(true)}
-            />
-          ) : ambientPosterOk ? (
+      <div
+        className={styles.shell}
+        data-phase-tone={isFinished ? 'work' : phaseTone}
+        data-has-demo={showActiveDemo ? 'true' : 'false'}
+      >
+        {!showActiveDemo && ambientPosterOk ? (
+          <div className={styles.ambientLayer} aria-hidden="true">
             <img
               className={styles.ambientMedia}
               src={mediaUrl('ambient-flow-poster.webp')}
@@ -254,8 +259,8 @@ export function TimerOverlay({
               height={720}
               onError={() => setAmbientPosterOk(false)}
             />
-          ) : null}
-        </div>
+          </div>
+        ) : null}
         <div className={styles.ambientScrim} aria-hidden="true" />
 
         <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
@@ -282,9 +287,9 @@ export function TimerOverlay({
             </div>
             <div className={styles.topMetaRight}>
               {snapshot.wakeLockActive ? (
-                <span className={styles.awakePill}>
+                <span className={styles.awakePill} title="Screen awake" aria-label="Screen awake">
                   <Sun size={12} strokeWidth={2} aria-hidden="true" />
-                  <span>Screen awake</span>
+                  <span className={styles.awakeLabel}>Screen awake</span>
                 </span>
               ) : null}
               {snapshot.totalSteps > 0 ? (
@@ -297,7 +302,7 @@ export function TimerOverlay({
         </div>
 
         {/* Center Glanceable Stage */}
-        <div className={styles.stage}>
+        <div className={styles.stage} data-has-demo={showActiveDemo ? 'true' : 'false'}>
           {isFinished ? (
             <div className={styles.finishCard}>
               <span className={styles.finishIconWrap} aria-hidden="true">
@@ -308,7 +313,7 @@ export function TimerOverlay({
               </h2>
               <p className={styles.finishSub}>{workoutTitle}</p>
               <span className={styles.finishStats}>
-                45:00 complete · 0% right wrist load
+                45:00 complete · right wrist unloaded
               </span>
               <div className={styles.finishActions}>
                 <button
@@ -333,52 +338,136 @@ export function TimerOverlay({
               </div>
             </div>
           ) : step ? (
-            <>
-              <div className={styles.phaseRow}>
-                <span className={styles.phasePill} data-phase-tone={phaseTone}>
-                  {getPhaseDisplayLabel(step)}
-                </span>
-                <HrZoneBadge zone={step.hrZone} showLabel />
-                {snapshot.status === 'paused' ? (
-                  <span className={styles.pausedTag}>Paused</span>
-                ) : null}
-              </div>
+            showActiveDemo && activeExercise ? (
+              <>
+                <div className={styles.demoColumn}>
+                  <ExerciseDemo
+                    key={activeExercise.id}
+                    exercise={activeExercise}
+                    variant="timer"
+                    autoPlay={isRunning}
+                    paused={!isRunning}
+                  />
+                </div>
 
-              <ProgressRing
-                remainingSec={snapshot.stepRemainingSec}
-                durationSec={snapshot.stepDurationSec}
-                phase={step.phase}
-                round={step.round}
-                totalRounds={step.totalRounds}
-              />
+                <div className={styles.infoColumn}>
+                  <div className={styles.phaseRow}>
+                    <span className={styles.phasePill} data-phase-tone={phaseTone}>
+                      {getPhaseDisplayLabel(step)}
+                    </span>
+                    {currentSide ? (
+                      <span className={styles.sidePill}>
+                        {`${currentSide.side} ${currentSide.unit}`}
+                      </span>
+                    ) : null}
+                    <HrZoneBadge zone={step.hrZone} showLabel />
+                    {snapshot.status === 'paused' ? (
+                      <span className={styles.pausedTag}>Paused</span>
+                    ) : null}
+                  </div>
 
-              <div className={styles.exerciseInfo}>
-                <h2 id={titleId} className={styles.exerciseTitle}>
-                  {step.title}
-                </h2>
-                {step.subtitle ? (
-                  <p className={styles.exerciseSubtitle}>{step.subtitle}</p>
-                ) : null}
-                <span className={styles.rightArmChip}>
-                  <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
-                  <span>{step.rightArmCue ?? 'Right wrist relaxed and unloaded in guard'}</span>
-                </span>
-              </div>
+                  <div className={styles.timerReadoutRow}>
+                    <ProgressRing
+                      remainingSec={snapshot.stepRemainingSec}
+                      durationSec={snapshot.stepDurationSec}
+                      phase={step.phase}
+                      round={step.round}
+                      totalRounds={step.totalRounds}
+                    />
+                    <div className={styles.exerciseInfo}>
+                      <h2 id={titleId} className={styles.exerciseTitle}>
+                        {step.title}
+                      </h2>
+                      {subtitleDetail ? (
+                        <p className={styles.exerciseSubtitle}>{subtitleDetail}</p>
+                      ) : null}
+                      {currentSide ? (
+                        <p className={styles.singleSideNote}>
+                          Example side shown · keep guard on right wrist
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
 
-              <div className={styles.upNextBar}>
-                <div className={styles.upNextLeft}>
-                  <span className={styles.upNextLabel}>Up next</span>
-                  <span className={styles.upNextTitle}>
-                    {nextStep ? nextStep.title : 'Final interval, finish strong'}
+                  <div className={styles.upNextBar}>
+                    <div className={styles.upNextLeft}>
+                      <span className={styles.upNextLabel}>Up next</span>
+                      <span className={styles.upNextTitle}>{upNextTitle}</span>
+                    </div>
+                    {nextStep ? (
+                      <span className={styles.upNextDur}>
+                        {formatClock(nextStep.durationSec)}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={styles.phaseRow}>
+                  <span className={styles.phasePill} data-phase-tone={phaseTone}>
+                    {getPhaseDisplayLabel(step)}
+                  </span>
+                  {currentSide ? (
+                    <span className={styles.sidePill}>
+                      {`${currentSide.side} ${currentSide.unit}`}
+                    </span>
+                  ) : null}
+                  <HrZoneBadge zone={step.hrZone} showLabel />
+                  {snapshot.status === 'paused' ? (
+                    <span className={styles.pausedTag}>Paused</span>
+                  ) : null}
+                </div>
+
+                <ProgressRing
+                  remainingSec={snapshot.stepRemainingSec}
+                  durationSec={snapshot.stepDurationSec}
+                  phase={step.phase}
+                  round={step.round}
+                  totalRounds={step.totalRounds}
+                />
+
+                <div className={styles.exerciseInfo}>
+                  <h2 id={titleId} className={styles.exerciseTitle}>
+                    {step.title}
+                  </h2>
+                  {subtitleDetail ? (
+                    <p className={styles.exerciseSubtitle}>{subtitleDetail}</p>
+                  ) : null}
+                  <span className={styles.rightArmChip}>
+                    <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
+                    <span>{step.rightArmCue ?? 'Right wrist relaxed and unloaded in guard'}</span>
                   </span>
                 </div>
-                {nextStep ? (
-                  <span className={styles.upNextDur}>
-                    {formatClock(nextStep.durationSec)}
-                  </span>
+
+                {showMachineTextFallback && activeExercise ? (
+                  <div className={styles.machineCueCard} aria-label="Setup and form cues">
+                    <p className={styles.machineSetup}>
+                      <strong>Setup:</strong> {activeExercise.setupTip}
+                    </p>
+                    {activeExercise.formCues.length > 0 ? (
+                      <ul role="list" className={styles.machineCueList}>
+                        {activeExercise.formCues.slice(0, 2).map((cue, idx) => (
+                          <li key={`${activeExercise.id}-mcue-${idx}`}>{cue}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
                 ) : null}
-              </div>
-            </>
+
+                <div className={styles.upNextBar}>
+                  <div className={styles.upNextLeft}>
+                    <span className={styles.upNextLabel}>Up next</span>
+                    <span className={styles.upNextTitle}>{upNextTitle}</span>
+                  </div>
+                  {nextStep ? (
+                    <span className={styles.upNextDur}>
+                      {formatClock(nextStep.durationSec)}
+                    </span>
+                  ) : null}
+                </div>
+              </>
+            )
           ) : (
             <h2 id={titleId} className={styles.exerciseTitle}>
               {workoutTitle}

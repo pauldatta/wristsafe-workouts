@@ -26,7 +26,7 @@
   max-width: var(--wrap);
   margin-inline: auto;
   min-height: var(--header-mobile-h);
-  padding: 4px 12px;
+  padding: 4px max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left));
   display: flex;
   align-items: safe center;
   justify-content: space-between;
@@ -111,7 +111,7 @@
   width: 100%;
   max-width: var(--wrap);
   margin-inline: auto;
-  padding: 14px 14px 24px;
+  padding: 14px max(14px, env(safe-area-inset-right)) 24px max(14px, env(safe-area-inset-left));
 }
 
 .mainWithDock {
@@ -125,8 +125,8 @@
 /* Minimized Timer Resume Pill */
 .miniTimerBar {
   position: fixed;
-  left: 12px;
-  right: 12px;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
   bottom: calc(var(--nav-mobile-h) + 10px + env(safe-area-inset-bottom));
   z-index: calc(var(--z-dock) + 2);
   display: flex;
@@ -206,7 +206,11 @@
 .footer {
   border-top: 1px solid var(--border);
   background: var(--subtle);
-  padding: 18px 16px calc(var(--nav-mobile-h) + 22px + env(safe-area-inset-bottom));
+  padding: 18px max(16px, env(safe-area-inset-right)) calc(var(--nav-mobile-h) + 22px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.footerWithMiniTimer {
+  padding-bottom: calc(var(--nav-mobile-h) + 74px + env(safe-area-inset-bottom));
 }
 
 .footerWithDock {
@@ -239,7 +243,7 @@
   background: var(--header-bg);
   backdrop-filter: blur(16px);
   border-top: 1px solid var(--border);
-  padding: 4px 8px calc(6px + env(safe-area-inset-bottom));
+  padding: 4px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
 
 .bottomNavList {
@@ -283,6 +287,36 @@
 
 .bottomNavIcon {
   flex: 0 0 auto;
+}
+
+@media (max-width: 360px) {
+  .headerInner {
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+
+  .brandLink {
+    gap: 6px;
+    font-size: 0.95rem;
+    padding-inline: 2px;
+  }
+
+  .headerActions {
+    gap: 4px;
+  }
+
+  .themeToggle {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 899px) and (max-height: 460px) and (orientation: landscape) {
+  .bottomNavLink {
+    min-height: 44px;
+    padding-block: 4px;
+    flex-direction: row;
+    gap: 6px;
+  }
 }
 
 /* Desktop Breakpoint (>= 900px) */
@@ -475,6 +509,10 @@
   .footer,
   .footerWithDock {
     padding: 18px 24px;
+  }
+
+  .footerWithMiniTimer {
+    padding-bottom: 88px;
   }
 
   .bottomNav {

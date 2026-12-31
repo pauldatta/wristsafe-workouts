@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Brain,
   CheckCircle2,
+  ChevronDown,
   Droplets,
   Footprints,
   ShieldAlert,
@@ -10,7 +11,6 @@ import {
 } from 'lucide-react';
 import type { SafetyViewProps } from '../../types/store';
 import { StudioMedia } from '../common/StudioMedia';
-import { WristSafeBadge } from '../common/WristSafeBadge';
 import { DataPortabilityCard } from '../progress/DataPortabilityCard';
 import { ProgressStrip } from '../progress/ProgressStrip';
 import { BraceCheckIn } from './BraceCheckIn';
@@ -27,13 +27,22 @@ export function SafetyView({
   onNavigate,
   onNotify,
 }: SafetyViewProps) {
-  const equipmentLabel = useMemo(() => {
-    const match = equipmentProfiles.find((p) => p.id === store.state.equipmentProfile);
-    return match?.shortLabel ?? match?.label ?? store.state.equipmentProfile;
-  }, [equipmentProfiles, store.state.equipmentProfile]);
+  const [braceCareOpen, setBraceCareOpen] = useState(false);
+  const braceCareRef = useRef<HTMLDetailsElement | null>(null);
+  const shouldScrollRef = useRef(false);
 
-  function scrollToRedFlags() {
-    const target = document.getElementById('safety-red-flags');
+  const equipmentMeta = equipmentProfiles.find(
+    (p) => p.id === store.state.equipmentProfile,
+  );
+  const equipmentLabel =
+    equipmentMeta?.shortLabel ?? equipmentMeta?.label ?? store.state.equipmentProfile;
+
+  useEffect(() => {
+    if (!braceCareOpen || !shouldScrollRef.current) {
+      return;
+    }
+    shouldScrollRef.current = false;
+    const target = braceCareRef.current;
     if (!target) {
       return;
     }
@@ -42,273 +51,322 @@ export function SafetyView({
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  }, [braceCareOpen]);
+
+  function openFullStopSigns() {
+    shouldScrollRef.current = true;
+    setBraceCareOpen(true);
+    if (braceCareOpen && braceCareRef.current) {
+      shouldScrollRef.current = false;
+      const reduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      braceCareRef.current.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
   }
 
   return (
     <div className={styles.page}>
-      <header className={styles.hero}>
-        <div className={styles.heroMediaWrap}>
-          <StudioMedia
-            posterFile="safety-playbook.webp"
-            alt="Minimalist sunlit pale oak bench holding a sleek matte charcoal wrist brace beside a terracotta flip-top water bottle, folded oatmeal towel, and phone face up."
-            category="recovery"
-            focal="center"
-            priority="high"
-            ratio="wide"
+      <header className={styles.pageHeader}>
+        <h1>Wrist check</h1>
+        <p className={styles.pageLead}>
+          Keep your guard on. Stop for pain, swelling, numbness or tingling.
+        </p>
+      </header>
+
+      <section className={styles.leadGrid} aria-label="Daily wrist check-in and stop signs">
+        <div className={styles.leadMain}>
+          <BraceCheckIn
+            activeDate={activeDate}
+            guidance={safetyGuide.checkInGuidance}
+            store={store}
+            onNavigate={onNavigate}
+            onNotify={onNotify}
           />
         </div>
 
-        <div className={styles.heroCopy}>
-          <div className={styles.heroMeta}>
-            <span className="eyebrow">Wrist-Safe Playbook</span>
-            <WristSafeBadge label="0% Right Wrist Load" />
+        <aside className={styles.stopPanel} aria-labelledby="stop-signs-heading">
+          <div className={styles.stopHead}>
+            <ShieldAlert className={styles.stopIcon} size={18} strokeWidth={2} aria-hidden="true" />
+            <h2 id="stop-signs-heading" className={styles.stopTitle}>
+              Stop signs
+            </h2>
           </div>
-          <h1>Train smart while your wrist heals</h1>
-          <p className={styles.heroLead}>
-            Clear, practical guardrails for keeping your legs, engine, and left side strong while
-            your right wrist rests comfortably inside its brace.
+
+          <p className={styles.stopLead}>
+            Stop the session right away for:
           </p>
-        </div>
 
-        <div className={`note note-warn ${styles.disclaimerBox}`} role="note">
-          <div className={styles.disclaimerBody}>
-            <AlertTriangle size={19} strokeWidth={2} aria-hidden="true" />
-            <p>{safetyGuide.disclaimer}</p>
-          </div>
-          <button
-            type="button"
-            className={styles.redFlagJumpBtn}
-            onClick={scrollToRedFlags}
-          >
-            <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />
-            <span>Stop-immediately red flags</span>
-          </button>
-        </div>
-      </header>
-
-      <section className={styles.section} aria-labelledby="safety-checkin-heading">
-        <div className="section-head">
-          <span className="sec-num">01</span>
-          <h2 id="safety-checkin-heading">Daily brace check-in</h2>
-        </div>
-        <BraceCheckIn
-          activeDate={activeDate}
-          guidance={safetyGuide.checkInGuidance}
-          store={store}
-          onNavigate={onNavigate}
-          onNotify={onNotify}
-        />
-      </section>
-
-      {safetyGuide.sixRules.length > 0 ? (
-        <section className={styles.section} aria-labelledby="safety-rules-heading">
-          <div className="section-head">
-            <span className="sec-num">02</span>
-            <h2 id="safety-rules-heading">Six core studio rules</h2>
-          </div>
-          <ol className={styles.rulesGrid} role="list">
-            {safetyGuide.sixRules.map((rule, idx) => (
-              <li key={rule.id} className={styles.ruleCard}>
-                <span className={styles.ruleNum}>{String(idx + 1).padStart(2, '0')}</span>
-                <h3 className={styles.ruleTitle}>{rule.title}</h3>
-                <p className={styles.ruleSummary}>{rule.summary}</p>
-                {rule.cue ? <p className={styles.ruleCue}>{rule.cue}</p> : null}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ) : null}
-
-      <section className={styles.section} aria-labelledby="safety-matrix-heading">
-        <div className="section-head">
-          <span className="sec-num">03</span>
-          <h2 id="safety-matrix-heading">Green light vs hard no</h2>
-        </div>
-        <GreenVsNoGrid
-          greenLightItems={safetyGuide.greenLightItems}
-          hardNoItems={safetyGuide.hardNoItems}
-        />
-      </section>
-
-      <section className={styles.section} aria-labelledby="safety-cheatsheet-heading">
-        <div className="section-head">
-          <span className="sec-num">04</span>
-          <h2 id="safety-cheatsheet-heading">One-handed gym-floor cheat sheet</h2>
-        </div>
-        <OneHandCheatSheet
-          items={safetyGuide.cheatSheet}
-          floorTransitionSteps={safetyGuide.floorTransitionSteps}
-        />
-      </section>
-
-      <section className={styles.section} aria-labelledby="safety-science-heading">
-        <div className="section-head">
-          <span className="sec-num">05</span>
-          <h2 id="safety-science-heading">Upper-body cross-education</h2>
-        </div>
-
-        <div className={styles.scienceGrid}>
-          <article className={`card ${styles.scienceCard}`}>
-            <div className={styles.scienceHead}>
-              <span className={styles.scienceIconWrap} aria-hidden="true">
-                <Brain size={20} strokeWidth={1.75} />
-              </span>
-              <h3 className={styles.scienceTitle}>{safetyGuide.crossEducation.title}</h3>
-            </div>
-            <p className={styles.scienceSummary}>{safetyGuide.crossEducation.summary}</p>
-            <ul className={styles.bulletList} role="list">
-              {safetyGuide.crossEducation.keyPoints.map((point, idx) => (
-                <li key={`ce-${idx}`} className={styles.bulletItem}>
-                  <CheckCircle2
-                    className={styles.bulletIconSafe}
-                    size={16}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="note note-safe">
-              <strong>Myth check:</strong> {safetyGuide.crossEducation.mythBuster}
-            </div>
-          </article>
-
-          <aside className={`card ${styles.cuffCard}`} aria-labelledby="safety-cuff-heading">
-            <h3 id="safety-cuff-heading" className={styles.cuffTitle}>
-              Why no right-arm cuffs?
-            </h3>
-            <p className={styles.cuffBody}>{safetyGuide.cuffExclusionNote}</p>
-          </aside>
-        </div>
-      </section>
-
-      <section
-        id="safety-red-flags"
-        className={styles.section}
-        aria-labelledby="safety-care-heading"
-      >
-        <div className="section-head">
-          <span className="sec-num">06</span>
-          <h2 id="safety-care-heading">Brace hygiene, swelling, and red flags</h2>
-        </div>
-
-        <div className={`card ${styles.redFlagsCard}`}>
-          <div className={styles.redFlagsHead}>
-            <ShieldAlert size={22} strokeWidth={2} aria-hidden="true" />
-            <div>
-              <h3 className={styles.redFlagsTitle}>Stop immediately if you notice</h3>
-              <p className={styles.redFlagsSub}>
-                End the session right away and speak with your doctor or physiotherapist if any sign
-                below shows up or lingers.
-              </p>
-            </div>
-          </div>
-          <ul className={styles.redFlagsList} role="list">
-            {safetyGuide.redFlags.map((flag, idx) => (
-              <li key={`rf-${idx}`} className={styles.redFlagItem}>
-                <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{flag}</span>
-              </li>
-            ))}
+          <ul className={styles.stopList} role="list">
+            <li><strong>Pain</strong> — sharp, stabbing, or worsening</li>
+            <li><strong>Swelling</strong> — new puffiness or tighter brace fit</li>
+            <li><strong>Tingling</strong> — pins and needles in hand or fingers</li>
+            <li><strong>Numbness</strong> — loss of feeling, cold, pale, or blue fingers</li>
           </ul>
-        </div>
 
-        <div className={styles.careGrid}>
-          <article className={`card ${styles.careCard}`}>
-            <div className={styles.careHead}>
-              <Sparkles size={18} strokeWidth={1.75} aria-hidden="true" />
-              <h3 className={styles.careTitle}>Brace hygiene</h3>
-            </div>
-            <ul className={styles.bulletList} role="list">
-              {safetyGuide.braceHygiene.map((tip, idx) => (
-                <li key={`hyg-${idx}`} className={styles.bulletItem}>
-                  <span className={styles.bulletDot} aria-hidden="true" />
-                  <span>{tip}</span>
-                </li>
-              ))}
-            </ul>
-          </article>
-
-          <article className={`card ${styles.careCard}`}>
-            <div className={styles.careHead}>
-              <Droplets size={18} strokeWidth={1.75} aria-hidden="true" />
-              <h3 className={styles.careTitle}>Managing swelling</h3>
-            </div>
-            <ul className={styles.bulletList} role="list">
-              {safetyGuide.swellingTips.map((tip, idx) => (
-                <li key={`sw-${idx}`} className={styles.bulletItem}>
-                  <span className={styles.bulletDot} aria-hidden="true" />
-                  <span>{tip}</span>
-                </li>
-              ))}
-            </ul>
-          </article>
-        </div>
-
-        <div className={`card ${styles.calmClipCard}`}>
-          <div className={styles.calmClipMedia}>
-            <StudioMedia
-              posterFile="ambient-flow-poster.webp"
-              videoFile="ambient-flow.mp4"
-              alt="Quiet sunlit studio corner with dappled morning leaf shadows drifting across a rolled recovery mat, two cork blocks, and a terracotta water vessel."
-              category="recovery"
-              focal="center"
-              priority="low"
-              ratio="card"
-            />
-          </div>
-          <div className={styles.calmClipCopy}>
-            <span className="eyebrow">Recovery and breathwork</span>
-            <h3 className={styles.calmClipTitle}>Rest is part of the plan</h3>
-            <p className={styles.calmClipBody}>
-              When you finish a session or take a recovery day, elevate your forearm on a pillow,
-              gently open and relax your fingers, and take six slow nasal breaths with longer
-              exhales. Pausing motion honors reduced-motion settings automatically.
+          <div className={styles.stopRules}>
+            <p>
+              <strong>Urgent symptoms:</strong> pale, bluish, or cold fingers, a sudden
+              pop or fall, chest pain, or dizziness need prompt medical care.
+            </p>
+            <p>
+              <strong>Brace stays on</strong> unless your clinician tells you otherwise.
+              Always follow your clinician&apos;s limits on activity and reloading.
             </p>
           </div>
-        </div>
+
+          <button
+            type="button"
+            className={styles.stopMoreBtn}
+            onClick={openFullStopSigns}
+          >
+            <span>Full stop signs &amp; brace care</span>
+            <ChevronDown size={15} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </aside>
       </section>
 
-      {safetyGuide.optionalRunChecklist.length > 0 ? (
-        <section className={styles.section} aria-labelledby="safety-run-heading">
-          <div className="section-head">
-            <span className="sec-num">07</span>
-            <h2 id="safety-run-heading">Optional running 5-point checklist</h2>
-          </div>
+      <p className={styles.disclaimerLine} role="note">
+        {safetyGuide.disclaimer}
+      </p>
 
-          <div className={`card ${styles.runCard}`}>
-            <div className={styles.runHead}>
-              <Footprints size={19} strokeWidth={1.75} aria-hidden="true" />
-              <p className={styles.runLead}>
-                Default cardio stays low-impact (incline walk, bike, stair climber, or hands-free
-                elliptical). Only consider easy jogging progressions when every check below passes
-                and your clinician agrees.
-              </p>
+      <section className={styles.disclosureGroup} aria-label="Safety guides and local data">
+        <details className={styles.disclosure}>
+          <summary className={styles.disclosureSummary}>
+            <span className={styles.disclosureTitleWrap}>
+              <span className={styles.disclosureTitle}>Movement guide</span>
+              <span className={styles.disclosureMeta}>
+                6 rules · Green light vs. hard no · Running checklist
+              </span>
+            </span>
+            <ChevronDown className={styles.disclosureChevron} size={18} strokeWidth={2} aria-hidden="true" />
+          </summary>
+
+          <div className={styles.disclosureBody}>
+            {safetyGuide.sixRules.length > 0 ? (
+              <div className={styles.subSection}>
+                <h3 className={styles.subHeading}>Six core rules</h3>
+                <ol className={styles.rulesList} role="list">
+                  {safetyGuide.sixRules.map((rule, idx) => (
+                    <li key={rule.id} className={styles.ruleRow}>
+                      <span className={styles.ruleNum}>{String(idx + 1).padStart(2, '0')}</span>
+                      <div className={styles.ruleContent}>
+                        <h4 className={styles.ruleTitle}>{rule.title}</h4>
+                        <p className={styles.ruleSummary}>{rule.summary}</p>
+                        {rule.cue ? <p className={styles.ruleCue}>{rule.cue}</p> : null}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : null}
+
+            <div className={styles.subSection}>
+              <h3 className={styles.subHeading}>Green light vs. hard no</h3>
+              <GreenVsNoGrid
+                greenLightItems={safetyGuide.greenLightItems}
+                hardNoItems={safetyGuide.hardNoItems}
+              />
             </div>
-            <ol className={styles.stepList} role="list">
-              {safetyGuide.optionalRunChecklist.map((item, idx) => (
-                <li key={`run-${idx}`} className={styles.stepItem}>
-                  <span className={styles.stepNum} aria-hidden="true">
-                    {idx + 1}
-                  </span>
-                  <span>{item}</span>
+
+            {safetyGuide.optionalRunChecklist.length > 0 ? (
+              <div className={styles.subSection}>
+                <h3 className={styles.subHeading}>Optional running checklist</h3>
+                <div className={styles.inlineLeadRow}>
+                  <Footprints size={17} strokeWidth={1.75} aria-hidden="true" />
+                  <p className={styles.subLead}>
+                    Default cardio stays low-impact (incline walk, bike, stair climber, or
+                    hands-free elliptical). Consider easy jogging only if every check below
+                    passes and your clinician agrees.
+                  </p>
+                </div>
+                <ol className={styles.stepList} role="list">
+                  {safetyGuide.optionalRunChecklist.map((item, idx) => (
+                    <li key={`run-${idx}`} className={styles.stepItem}>
+                      <span className={styles.stepNum} aria-hidden="true">
+                        {idx + 1}
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : null}
+          </div>
+        </details>
+
+        <details className={styles.disclosure}>
+          <summary className={styles.disclosureSummary}>
+            <span className={styles.disclosureTitleWrap}>
+              <span className={styles.disclosureTitle}>One-handed setup</span>
+              <span className={styles.disclosureMeta}>
+                8 gym-floor habits · Hands-free mat transitions
+              </span>
+            </span>
+            <ChevronDown className={styles.disclosureChevron} size={18} strokeWidth={2} aria-hidden="true" />
+          </summary>
+
+          <div className={styles.disclosureBody}>
+            <OneHandCheatSheet
+              items={safetyGuide.cheatSheet}
+              floorTransitionSteps={safetyGuide.floorTransitionSteps}
+            />
+          </div>
+        </details>
+
+        <details
+          ref={braceCareRef}
+          id="safety-brace-care"
+          className={styles.disclosure}
+          open={braceCareOpen}
+          onToggle={(event) => setBraceCareOpen(event.currentTarget.open)}
+        >
+          <summary className={styles.disclosureSummary}>
+            <span className={styles.disclosureTitleWrap}>
+              <span className={styles.disclosureTitle}>Brace care</span>
+              <span className={styles.disclosureMeta}>
+                Full stop signs · Hygiene · Swelling · Rest guidance
+              </span>
+            </span>
+            <ChevronDown className={styles.disclosureChevron} size={18} strokeWidth={2} aria-hidden="true" />
+          </summary>
+
+          <div className={styles.disclosureBody}>
+            <div className={styles.careIntroRow}>
+              <div className={styles.careStill}>
+                <StudioMedia
+                  posterFile="safety-playbook.webp"
+                  alt="Pale oak bench holding a charcoal wrist brace beside a terracotta flip-top water bottle and folded oatmeal towel."
+                  category="recovery"
+                  focal="center"
+                  priority="low"
+                  ratio="wide"
+                />
+              </div>
+              <div className={styles.careIntroCopy}>
+                <h3 className={styles.subHeading}>Full stop-immediately list</h3>
+                <p className={styles.subLead}>
+                  End the session and speak with your doctor or physiotherapist if any sign
+                  below appears or lingers. Keep your brace on unless your clinician advises
+                  removing it.
+                </p>
+              </div>
+            </div>
+
+            <ul className={styles.redFlagsList} role="list">
+              {safetyGuide.redFlags.map((flag, idx) => (
+                <li key={`rf-${idx}`} className={styles.redFlagItem}>
+                  <AlertTriangle size={15} strokeWidth={2} aria-hidden="true" />
+                  <span>{flag}</span>
                 </li>
               ))}
-            </ol>
-          </div>
-        </section>
-      ) : null}
+            </ul>
 
-      <section className={styles.section} aria-labelledby="safety-data-heading">
-        <div className="section-head">
-          <span className="sec-num">08</span>
-          <h2 id="safety-data-heading">Progress and local data</h2>
-        </div>
-        <div className={styles.dataStack}>
-          <ProgressStrip progress={progress} equipmentLabel={equipmentLabel} compact />
-          <DataPortabilityCard store={store} onNotify={onNotify} />
-        </div>
+            <div className={styles.twoColList}>
+              <div className={styles.subSection}>
+                <div className={styles.inlineIconHead}>
+                  <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <h3 className={styles.subHeading}>Brace hygiene</h3>
+                </div>
+                <ul className={styles.bulletList} role="list">
+                  {safetyGuide.braceHygiene.map((tip, idx) => (
+                    <li key={`hyg-${idx}`} className={styles.bulletItem}>
+                      <span className={styles.bulletDot} aria-hidden="true" />
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className={styles.subSection}>
+                <div className={styles.inlineIconHead}>
+                  <Droplets size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <h3 className={styles.subHeading}>Managing swelling</h3>
+                </div>
+                <ul className={styles.bulletList} role="list">
+                  {safetyGuide.swellingTips.map((tip, idx) => (
+                    <li key={`sw-${idx}`} className={styles.bulletItem}>
+                      <span className={styles.bulletDot} aria-hidden="true" />
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <p className={styles.restNote}>
+              <strong>Rest counts as recovery.</strong> After sessions or on rest days,
+              elevate your forearm on a pillow, let your fingers stay relaxed, and take
+              slow nasal breaths with unhurried exhales.
+            </p>
+          </div>
+        </details>
+
+        <details className={styles.disclosure}>
+          <summary className={styles.disclosureSummary}>
+            <span className={styles.disclosureTitleWrap}>
+              <span className={styles.disclosureTitle}>Why train the left side?</span>
+              <span className={styles.disclosureMeta}>
+                Cross-education · Why no right-arm cuffs
+              </span>
+            </span>
+            <ChevronDown className={styles.disclosureChevron} size={18} strokeWidth={2} aria-hidden="true" />
+          </summary>
+
+          <div className={styles.disclosureBody}>
+            <div className={styles.twoColList}>
+              <div className={styles.subSection}>
+                <div className={styles.inlineIconHead}>
+                  <Brain size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <h3 className={styles.subHeading}>{safetyGuide.crossEducation.title}</h3>
+                </div>
+                <p className={styles.subLead}>{safetyGuide.crossEducation.summary}</p>
+                <ul className={styles.bulletList} role="list">
+                  {safetyGuide.crossEducation.keyPoints.map((point, idx) => (
+                    <li key={`ce-${idx}`} className={styles.bulletItem}>
+                      <CheckCircle2
+                        className={styles.bulletIconSafe}
+                        size={15}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className={styles.mythLine}>
+                  <strong>Myth check:</strong> {safetyGuide.crossEducation.mythBuster}
+                </p>
+              </div>
+
+              <div className={styles.subSection}>
+                <h3 className={styles.subHeading}>Why no right-arm cuffs?</h3>
+                <p className={styles.subLead}>{safetyGuide.cuffExclusionNote}</p>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details className={styles.disclosure}>
+          <summary className={styles.disclosureSummary}>
+            <span className={styles.disclosureTitleWrap}>
+              <span className={styles.disclosureTitle}>Progress &amp; local data</span>
+              <span className={styles.disclosureMeta}>
+                Stats · Export JSON · Import · Reset
+              </span>
+            </span>
+            <ChevronDown className={styles.disclosureChevron} size={18} strokeWidth={2} aria-hidden="true" />
+          </summary>
+
+          <div className={styles.disclosureBody}>
+            <ProgressStrip progress={progress} equipmentLabel={equipmentLabel} compact />
+            <DataPortabilityCard store={store} onNotify={onNotify} />
+          </div>
+        </details>
       </section>
     </div>
   );

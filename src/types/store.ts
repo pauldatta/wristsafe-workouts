@@ -233,6 +233,7 @@ export interface TimerOverlayProps {
   readonly onMinimize: () => void;
   readonly onEndTimer: () => void;
   readonly onCompleteAndClose: () => void;
+  readonly exercises?: Readonly<Record<ExerciseId, Exercise>>;
 }
 
 export interface TodayViewProps {
@@ -248,6 +249,7 @@ export interface TodayViewProps {
   readonly equipmentProfiles: readonly EquipmentProfileMeta[];
   readonly store: AppStore;
   readonly timerSnapshot: ActiveTimerSnapshot;
+  readonly timerOpen?: boolean;
   readonly onStartTimer: (date: string) => void;
   readonly onNavigate: (route: Route) => void;
   readonly onNotify: (message: string, tone?: ToastMessage['tone']) => void;
@@ -280,6 +282,7 @@ export interface RemixViewProps {
   readonly onNavigate: (route: Route) => void;
   readonly onStartTimer: (date: string) => void;
   readonly onNotify: (message: string, tone?: ToastMessage['tone']) => void;
+  readonly timerOpen?: boolean;
 }
 
 export interface SafetyViewProps {

@@ -22,21 +22,21 @@ export interface OneHandCheatSheetProps {
 function renderCheatIcon(key: CheatSheetItem['iconKey']) {
   switch (key) {
     case 'pin':
-      return <Wrench size={19} strokeWidth={1.75} aria-hidden="true" />;
+      return <Wrench size={17} strokeWidth={1.75} aria-hidden="true" />;
     case 'weight':
-      return <Dumbbell size={19} strokeWidth={1.75} aria-hidden="true" />;
+      return <Dumbbell size={17} strokeWidth={1.75} aria-hidden="true" />;
     case 'cable':
-      return <Cable size={19} strokeWidth={1.75} aria-hidden="true" />;
+      return <Cable size={17} strokeWidth={1.75} aria-hidden="true" />;
     case 'floor':
-      return <ArrowDownUp size={19} strokeWidth={1.75} aria-hidden="true" />;
+      return <ArrowDownUp size={17} strokeWidth={1.75} aria-hidden="true" />;
     case 'bottle':
-      return <CupSoda size={19} strokeWidth={1.75} aria-hidden="true" />;
+      return <CupSoda size={17} strokeWidth={1.75} aria-hidden="true" />;
     case 'phone':
-      return <Smartphone size={19} strokeWidth={1.75} aria-hidden="true" />;
+      return <Smartphone size={17} strokeWidth={1.75} aria-hidden="true" />;
     case 'bag':
-      return <Briefcase size={19} strokeWidth={1.75} aria-hidden="true" />;
+      return <Briefcase size={17} strokeWidth={1.75} aria-hidden="true" />;
     case 'bench':
-      return <Armchair size={19} strokeWidth={1.75} aria-hidden="true" />;
+      return <Armchair size={17} strokeWidth={1.75} aria-hidden="true" />;
   }
 }
 
@@ -50,27 +50,29 @@ export function OneHandCheatSheet({
 
   return (
     <div className={styles.cheatWrap}>
-      <ul className={styles.cheatGrid} role="list">
+      <ul className={styles.cheatList} role="list">
         {items.map((item) => (
-          <li key={item.id} className={styles.cheatCard}>
+          <li key={item.id} className={styles.cheatRow}>
             <span className={styles.cheatIconWrap}>{renderCheatIcon(item.iconKey)}</span>
-            <h3 className={styles.cheatTitle}>{item.title}</h3>
-            <p className={styles.cheatTip}>{item.tip}</p>
+            <div className={styles.cheatCopy}>
+              <h3 className={styles.cheatTitle}>{item.title}</h3>
+              <p className={styles.cheatTip}>{item.tip}</p>
+            </div>
           </li>
         ))}
       </ul>
 
       {hasFloorSteps ? (
-        <div className={`card ${styles.floorCard}`}>
+        <div className={styles.floorSection}>
           <div className={styles.floorHead}>
-            <h3 className={styles.floorTitle}>Hands-free mat transitions</h3>
-            <p className={styles.floorSub}>
-              Keep your right hand tucked gently at your chest or resting loosely on your thigh so
-              you never catch yourself on the floor.
+            <h3 className={styles.subHeading}>Hands-free mat transitions</h3>
+            <p className={styles.subLead}>
+              Keep your right arm tucked gently across your chest or resting loosely on your
+              thigh so you do not catch yourself on the floor.
             </p>
           </div>
 
-          <div className={styles.floorCols}>
+          <div className={styles.twoColList}>
             {floorTransitionSteps.gettingDown.length > 0 ? (
               <div>
                 <h4 className={styles.floorColTitle}>Getting down to the mat</h4>

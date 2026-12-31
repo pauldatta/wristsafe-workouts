@@ -67,18 +67,18 @@ export function GreenVsNoGrid({
         <div className={styles.matrixCol} data-tone="safe">
           <div className={styles.matrixColHead}>
             <span className={styles.matrixBadgeSafe} aria-hidden="true">
-              <Check size={16} strokeWidth={2.5} />
+              <Check size={15} strokeWidth={2.5} />
             </span>
             <div>
-              <h3 className={styles.matrixColTitle}>Green light</h3>
-              <p className={styles.matrixColSub}>0% right-wrist load while braced</p>
+              <h4 className={styles.matrixColTitle}>Green light</h4>
+              <p className={styles.matrixColSub}>Designed to avoid right-wrist load while braced</p>
             </div>
           </div>
 
           {filteredGreen.length > 0 ? (
             <ul className={styles.matrixList} role="list">
               {filteredGreen.map((item) => (
-                <li key={item.id} className={styles.matrixItemSafe}>
+                <li key={item.id} className={styles.matrixRow}>
                   <div className={styles.matrixItemTop}>
                     <span className={styles.matrixItemName}>{item.movement}</span>
                     <span className={styles.matrixCatTag}>{item.category}</span>
@@ -95,10 +95,10 @@ export function GreenVsNoGrid({
         <div className={styles.matrixCol} data-tone="danger">
           <div className={styles.matrixColHead}>
             <span className={styles.matrixBadgeDanger} aria-hidden="true">
-              <X size={16} strokeWidth={2.5} />
+              <X size={15} strokeWidth={2.5} />
             </span>
             <div>
-              <h3 className={styles.matrixColTitle}>Hard no and hidden traps</h3>
+              <h4 className={styles.matrixColTitle}>Hard no and hidden traps</h4>
               <p className={styles.matrixColSub}>Skip while braced, including reflex bracing</p>
             </div>
           </div>
@@ -106,14 +106,14 @@ export function GreenVsNoGrid({
           {filteredHardNo.length > 0 ? (
             <ul className={styles.matrixList} role="list">
               {filteredHardNo.map((item) => (
-                <li key={item.id} className={styles.matrixItemDanger}>
+                <li key={item.id} className={styles.matrixRow}>
                   <div className={styles.matrixItemTop}>
                     <span className={styles.matrixItemName}>{item.movement}</span>
                     <span className={styles.matrixCatTag}>{item.category}</span>
                   </div>
                   <p className={styles.matrixItemBody}>{item.reason}</p>
                   <p className={styles.matrixSwap}>
-                    <strong>Safe swap:</strong> {item.safeReplacement}
+                    <strong>Alternative:</strong> {item.safeReplacement}
                   </p>
                 </li>
               ))}
