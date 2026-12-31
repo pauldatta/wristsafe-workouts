@@ -1,0 +1,361 @@
+/* ProgressStrip & DataPortabilityCard */
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+}
+
+.strip[data-compact="true"] {
+  padding: 16px;
+  gap: 14px;
+}
+
+.stripHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.stripTitle {
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pctBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--safe-bg);
+  color: var(--safe-ink);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.statBand {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  padding-block: 4px;
+  border-block: 1px solid var(--border);
+  padding-block-start: 14px;
+  padding-block-end: 14px;
+}
+
+@media (min-width: 720px) {
+  .statBand {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.statItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.statLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 1.5em;
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.statIcon {
+  color: var(--safe-bar);
+  flex: 0 0 auto;
+}
+
+.statIconAccent {
+  color: var(--action);
+  flex: 0 0 auto;
+}
+
+.statIconMuted {
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.statValue {
+  margin: 0;
+  font-family: var(--f-mono);
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.statValueText {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.statUnit {
+  font-family: var(--f-body);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.statSub {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-micro);
+  color: var(--muted);
+}
+
+.overallBarWrap {
+  width: 100%;
+}
+
+.overallSvg {
+  width: 100%;
+  height: 10px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+
+.weekBars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.weekBarItem {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.weekBarMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: var(--fs-micro);
+}
+
+.weekShort {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.weekCount {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.weekSvg {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+
+.barTrack {
+  fill: var(--subtle);
+}
+
+.barDone {
+  fill: var(--safe-bar);
+}
+
+.barRest {
+  fill: var(--z1-bar);
+}
+
+/* DataPortabilityCard */
+
+.portabilityCard {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.portabilityHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.portabilityIconWrap {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-md);
+  background: var(--subtle);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.portabilityCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.portabilityTitle {
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.portabilityDesc {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.portabilityMeta {
+  font-size: var(--fs-micro);
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.portabilityActions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.portabilityPrimaryGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (min-width: 720px) {
+  .portabilityActions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+}
+
+.btnPrimary,
+.btnSecondary,
+.btnDanger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: var(--tap-min);
+  padding: 10px 18px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+  text-align: center;
+}
+
+.btnPrimary {
+  background: var(--action);
+  color: var(--action-ink);
+}
+
+.btnPrimary:hover {
+  background: var(--action-hover);
+}
+
+.btnSecondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border-control);
+}
+
+.btnSecondary:hover {
+  background: var(--subtle);
+}
+
+.btnSecondary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.btnDanger {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border-color: var(--danger-ink);
+  align-self: flex-start;
+}
+
+.btnDanger:hover {
+  background: var(--subtle);
+}
+
+@media (max-width: 520px) {
+  .portabilityPrimaryGroup .btnPrimary,
+  .portabilityPrimaryGroup .btnSecondary {
+    flex: 1 1 100%;
+  }
+}
+
+.feedbackSafe,
+.feedbackDanger {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+.feedbackSafe {
+  background: var(--safe-bg);
+  color: var(--safe-ink);
+}
+
+.feedbackDanger {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.feedbackSafe svg,
+.feedbackDanger svg {
+  flex: 0 0 auto;
+  margin-block-start: 2px;
+}

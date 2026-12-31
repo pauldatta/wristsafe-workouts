@@ -1,0 +1,283 @@
+/* ==========================================================================
+   WristSafe Workouts Base Styles & Editorial Open-Canvas Primitives
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  font-family: var(--f-body);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  font-size-adjust: from-font;
+  color: var(--ink);
+  background-color: var(--canvas);
+  accent-color: var(--action);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@supports not (font-size-adjust: from-font) {
+  body {
+    line-height: 1.58;
+  }
+}
+
+img,
+svg,
+video,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+svg text {
+  font-family: var(--f-body);
+  font-variant-numeric: tabular-nums;
+}
+
+input,
+button,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+a {
+  color: var(--action);
+  text-underline-offset: 0.18em;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--f-display);
+  font-weight: 500;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--fs-hero);
+  font-weight: 600;
+}
+
+h2 {
+  font-size: var(--fs-h2);
+}
+
+h3 {
+  font-size: var(--fs-h3);
+  font-weight: 600;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+p {
+  margin: 0;
+  max-width: var(--measure);
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--f-mono);
+  font-size: 0.9em;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--action);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.eyebrow {
+  font-family: var(--f-display);
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Visually hidden utility that stays visible when focused (e.g. skip link) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 999;
+  padding: 12px 18px;
+  min-block-size: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-pill);
+  background: var(--action);
+  color: var(--action-ink);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-2);
+}
+
+/* Shared editorial layout helpers */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-block-end: 14px;
+}
+
+.section-head::after {
+  content: "";
+  flex: 1 1 0%;
+  height: 1px;
+  background: var(--border);
+  transform: translateY(-4px);
+}
+
+.sec-num {
+  font-family: var(--f-mono);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--action);
+  letter-spacing: 0.06em;
+  flex: 0 0 auto;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-1);
+}
+
+.note {
+  border-inline-start: 3px solid var(--action);
+  border-radius: var(--r-md);
+  padding: 14px 18px;
+  background: var(--action-soft);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  line-height: 1.55;
+}
+
+.note-safe {
+  border-inline-start-color: var(--safe-bar);
+  background: var(--safe-bg);
+  color: var(--safe-ink);
+}
+
+.note-warn {
+  border-inline-start-color: var(--warn-ink);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.note-danger {
+  border-inline-start-color: var(--danger-ink);
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.studio-media-filter {
+  filter: var(--media-filter);
+}
+
+/* Native dialog base */
+dialog {
+  margin: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+  padding: 24px;
+  max-inline-size: min(560px, calc(100vw - 24px));
+  max-block-size: calc(100dvh - 32px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(19, 17, 15, 0.58);
+  backdrop-filter: blur(4px);
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Minimal Phase 0 placeholder layout */
+.phase0-shell {
+  max-inline-size: 720px;
+  margin-inline: auto;
+  padding: 48px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
